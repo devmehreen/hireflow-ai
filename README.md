@@ -7,7 +7,6 @@ HireFlow AI is a production-grade ATS designed for organisations of every size a
 ![HireFlow AI](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?style=flat-square&logo=typescript)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue?style=flat-square&logo=postgresql)
-![License](https://img.shields.io/badge/License-Proprietary-red?style=flat-square)
 
 ---
 
