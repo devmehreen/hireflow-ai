@@ -38,7 +38,6 @@ HireFlow AI is a production-grade ATS designed for organisations of every size a
 | Auth | NextAuth/Auth.js, JWT, MFA (TOTP) |
 | AI | OpenAI GPT-4o-mini |
 | Storage | AWS S3 / Local filesystem |
-| Payments | Stripe |
 | Testing | Jest, Playwright |
 | Deployment | Docker, Docker Compose |
 
