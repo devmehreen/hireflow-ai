@@ -55,7 +55,7 @@ function CustomTooltip({
 
   const item = payload[0].payload;
   return (
-    <div className="glass-card rounded-lg border px-3 py-2 text-sm shadow-md">
+    <div className="surface-card rounded-lg border px-3 py-2 text-sm shadow-md">
       <p className="font-medium">Score {item.range}</p>
       <p className="text-muted-foreground">{item.count} candidates</p>
     </div>
@@ -68,7 +68,7 @@ export function AIScoreDistribution({
   description = "Candidate screening scores across all active applications",
 }: AIScoreDistributionProps) {
   return (
-    <Card className="glass-card border-white/20 dark:border-gray-700/30">
+    <Card className="surface-card">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

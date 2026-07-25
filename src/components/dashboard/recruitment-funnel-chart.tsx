@@ -17,7 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { pipelineStageLabel } from "@/lib/utils";
+import { cn, pipelineStageLabel } from "@/lib/utils";
 
 export interface FunnelStage {
   stage: string;
@@ -28,6 +28,7 @@ interface RecruitmentFunnelChartProps {
   data?: FunnelStage[];
   title?: string;
   description?: string;
+  className?: string;
 }
 
 const DEFAULT_DATA: FunnelStage[] = [
@@ -40,10 +41,10 @@ const DEFAULT_DATA: FunnelStage[] = [
 
 const STAGE_COLORS = [
   "hsl(var(--primary))",
-  "hsl(221.2 83.2% 63.3%)",
-  "hsl(221.2 83.2% 73.3%)",
-  "hsl(var(--success))",
-  "hsl(142.1 76.2% 46.3%)",
+  "hsl(224 38% 28%)",
+  "hsl(var(--emerald))",
+  "hsl(var(--amber))",
+  "hsl(160 45% 42%)",
 ];
 
 function CustomTooltip({
@@ -57,7 +58,7 @@ function CustomTooltip({
 
   const item = payload[0].payload;
   return (
-    <div className="glass-card rounded-lg border px-3 py-2 text-sm shadow-md">
+    <div className="rounded-xl border border-border bg-card px-3 py-2 text-sm shadow-soft">
       <p className="font-medium">{pipelineStageLabel(item.stage)}</p>
       <p className="text-muted-foreground">{item.count} candidates</p>
     </div>
@@ -68,6 +69,7 @@ export function RecruitmentFunnelChart({
   data = DEFAULT_DATA,
   title = "Recruitment Funnel",
   description = "Candidate progression through pipeline stages",
+  className,
 }: RecruitmentFunnelChartProps) {
   const chartData = data.map((item) => ({
     ...item,
@@ -75,7 +77,7 @@ export function RecruitmentFunnelChart({
   }));
 
   return (
-    <Card className="glass-card border-white/20 dark:border-gray-700/30">
+    <Card className={cn("surface-card", className)}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

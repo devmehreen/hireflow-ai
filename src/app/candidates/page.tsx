@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
 import Link from "next/link";
+import { useCallback, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,12 +11,12 @@ import {
   Upload,
   UserCircle,
 } from "lucide-react";
+import { CandidateCard } from "@/components/candidates/candidate-card";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -24,9 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { apiFetch, buildQuery } from "@/lib/api/client";
-import { formatDate, getInitials } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +33,9 @@ interface Candidate {
   firstName: string;
   lastName: string;
   email: string | null;
+  city?: string | null;
+  country?: string | null;
+  summary?: string | null;
   skills: string[];
   tags: string[];
   source: string | null;
@@ -134,13 +135,13 @@ export default function CandidatesPage() {
     <DashboardShell title="Candidates">
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Candidates</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="page-heading">Candidates</h1>
+          <p className="page-subheading">
             Search, upload, and manage your talent pool
           </p>
         </div>
 
-        <Card className="glass-card border-white/20 dark:border-gray-700/30">
+        <Card className="surface-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
@@ -178,7 +179,7 @@ export default function CandidatesPage() {
         <div
           {...getRootProps()}
           className={cn(
-            "glass-card cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-colors",
+            "surface-card cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
             isDragActive
               ? "border-primary bg-primary/5"
               : "border-border/60 hover:border-primary/40 hover:bg-muted/20"
@@ -224,55 +225,15 @@ export default function CandidatesPage() {
             description="Upload a CV or adjust your search criteria."
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {displayCandidates.map((candidate) => (
-              <Link key={candidate.id} href={`/candidates/${candidate.id}`}>
-                <Card className="glass-card h-full border-white/20 transition-all hover:border-primary/30 hover:shadow-lg dark:border-gray-700/30">
-                  <CardContent className="p-5">
-                    <div className="flex items-start gap-3">
-                      <Avatar className="h-11 w-11 ring-2 ring-primary/10">
-                        <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                          {getInitials(candidate.firstName, candidate.lastName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold">
-                          {candidate.firstName} {candidate.lastName}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {candidate.email ?? "No email"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {"reason" in candidate && candidate.reason && (
-                      <p className="mt-3 text-xs text-primary">{candidate.reason}</p>
-                    )}
-
-                    {candidate.skills.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1">
-                        {candidate.skills.slice(0, 4).map((skill) => (
-                          <Badge key={skill} variant="secondary" className="text-[10px]">
-                            {skill}
-                          </Badge>
-                        ))}
-                        {candidate.skills.length > 4 && (
-                          <Badge variant="outline" className="text-[10px]">
-                            +{candidate.skills.length - 4}
-                          </Badge>
-                        )}
-                      </div>
-                    )}
-
-                    {"_count" in candidate && candidate._count && (
-                      <p className="mt-3 text-xs text-muted-foreground">
-                        {candidate._count.applications} application{candidate._count.applications !== 1 ? "s" : ""} ·{" "}
-                        Added {formatDate(candidate.createdAt)}
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
-              </Link>
+              <CandidateCard
+                key={candidate.id}
+                candidate={{
+                  ...candidate,
+                  reason: "reason" in candidate ? candidate.reason : undefined,
+                }}
+              />
             ))}
           </div>
         )}

@@ -79,9 +79,9 @@ export default function LoginPage() {
   }
 
   return (
-    <Card className="glass-card border-white/40 dark:border-white/10">
+    <Card className="surface-card">
       <CardHeader className="space-y-1 text-center">
-        <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
+        <CardTitle className="font-heading text-2xl font-semibold">Welcome back</CardTitle>
         <CardDescription>
           Sign in to your HireFlow AI workspace
         </CardDescription>

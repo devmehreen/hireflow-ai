@@ -33,16 +33,16 @@ export function StatCard({
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: index * 0.08, ease: "easeOut" }}
+      transition={{ duration: 0.4, delay: index * 0.06, ease: "easeOut" }}
     >
-      <Card className={cn("glass-card overflow-hidden border-white/20 dark:border-gray-700/30", className)}>
+      <Card className={cn("surface-card-hover", className)}>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
+          <CardTitle className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {title}
           </CardTitle>
           <div
             className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10",
+              "flex h-9 w-9 items-center justify-center rounded-xl bg-primary/5",
               iconClassName
             )}
           >
@@ -51,24 +51,24 @@ export function StatCard({
         </CardHeader>
         <CardContent>
           <motion.div
-            className="text-2xl font-bold tracking-tight"
-            initial={{ opacity: 0, scale: 0.95 }}
+            className="font-heading text-2xl font-semibold tracking-tight"
+            initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.3, delay: index * 0.08 + 0.15 }}
+            transition={{ duration: 0.3, delay: index * 0.06 + 0.1 }}
           >
             {value}
           </motion.div>
           {hasChange && (
             <div className="mt-2 flex items-center gap-1 text-xs">
               {isPositive ? (
-                <ArrowUpRight className="h-3.5 w-3.5 text-success" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-emerald" />
               ) : (
                 <ArrowDownRight className="h-3.5 w-3.5 text-destructive" />
               )}
               <span
                 className={cn(
                   "font-medium",
-                  isPositive ? "text-success" : "text-destructive"
+                  isPositive ? "text-emerald" : "text-destructive"
                 )}
               >
                 {isPositive ? "+" : ""}

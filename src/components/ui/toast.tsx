@@ -29,13 +29,13 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        default: "glass-card border bg-background text-foreground",
+        default: "surface-card border bg-background text-foreground",
         success:
-          "glass-card border-success/30 bg-success/10 text-foreground",
+          "surface-card border-success/30 bg-success/10 text-foreground",
         destructive:
-          "glass-card border-destructive/30 bg-destructive/10 text-foreground",
+          "surface-card border-destructive/30 bg-destructive/10 text-foreground",
         warning:
-          "glass-card border-warning/30 bg-warning/10 text-foreground",
+          "surface-card border-warning/30 bg-warning/10 text-foreground",
       },
     },
     defaultVariants: {

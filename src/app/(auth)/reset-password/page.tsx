@@ -75,7 +75,7 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <Card className="glass-card border-white/40 dark:border-white/10">
+      <Card className="surface-card">
         <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10">
             <KeyRound className="h-7 w-7 text-destructive" />
@@ -97,7 +97,7 @@ function ResetPasswordForm() {
 
   if (success) {
     return (
-      <Card className="glass-card border-white/40 dark:border-white/10">
+      <Card className="surface-card">
         <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
             <CheckCircle2 className="h-7 w-7 text-success" />
@@ -114,7 +114,7 @@ function ResetPasswordForm() {
   }
 
   return (
-    <Card className="glass-card border-white/40 dark:border-white/10">
+    <Card className="surface-card">
       <CardHeader className="space-y-1 text-center">
         <CardTitle className="text-2xl font-bold">Set new password</CardTitle>
         <CardDescription>
@@ -198,7 +198,7 @@ function ResetPasswordForm() {
 
 function ResetPasswordFallback() {
   return (
-    <Card className="glass-card border-white/40 dark:border-white/10">
+    <Card className="surface-card">
       <CardContent className="flex items-center justify-center py-16">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </CardContent>

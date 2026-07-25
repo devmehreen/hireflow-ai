@@ -194,7 +194,7 @@ export default function PipelinePage() {
                       onDragStart={(e) => handleDragStart(e, app.id)}
                       onDragEnd={handleDragEnd}
                       className={cn(
-                        "glass-card cursor-grab rounded-lg border border-white/20 p-3 shadow-sm transition-all active:cursor-grabbing dark:border-gray-700/30",
+                        "surface-card cursor-grab rounded-lg border border-white/20 p-3 shadow-sm transition-all active:cursor-grabbing dark:border-gray-700/30",
                         draggedId === app.id && "opacity-50"
                       )}
                     >

@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
 
   if (success) {
     return (
-      <Card className="glass-card border-white/40 dark:border-white/10">
+      <Card className="surface-card">
         <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
             <CheckCircle2 className="h-7 w-7 text-primary" />
@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <Card className="glass-card border-white/40 dark:border-white/10">
+    <Card className="surface-card">
       <CardHeader className="space-y-1 text-center">
         <CardTitle className="text-2xl font-bold">Forgot password?</CardTitle>
         <CardDescription>

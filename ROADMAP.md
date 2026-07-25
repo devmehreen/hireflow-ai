@@ -127,18 +127,15 @@ Last updated: July 2026
 ## Phase 13: Admin Portal ✅ COMPLETE
 
 - [x] User management view
-- [x] Billing plans display
+- [x] Organisation settings
 - [x] Audit logs
 - [x] Feature flags
-- [x] Organisation settings
 
-## Phase 14: Billing 🔄 PARTIAL
+## Phase 14: Organisation Setup ✅ COMPLETE
 
-- [x] Stripe dependency configured
-- [x] Subscription plan enum (Free, Starter, Professional, Enterprise)
-- [ ] Stripe Checkout integration
-- [ ] Webhook handling
-- [ ] Usage-based billing
+- [x] Workspace onboarding flow
+- [x] Organisation settings and configuration
+- [x] Multi-tenant organisation model
 
 ## Phase 15: Testing ✅ COMPLETE
 

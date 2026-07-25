@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CreditCard,
   FileText,
   Flag,
   Shield,
@@ -35,30 +34,6 @@ const MOCK_USERS = [
   { id: "4", firstName: "Emma", lastName: "Roberts", email: "emma@company.com", role: "HIRING_MANAGER" as const, isActive: false },
 ];
 
-const PLANS = [
-  {
-    name: "Starter",
-    price: "£49",
-    period: "/month",
-    features: ["Up to 5 jobs", "500 candidates", "Basic AI screening"],
-    current: false,
-  },
-  {
-    name: "Professional",
-    price: "£149",
-    period: "/month",
-    features: ["Unlimited jobs", "5,000 candidates", "Advanced analytics", "Team collaboration"],
-    current: true,
-  },
-  {
-    name: "Enterprise",
-    price: "Custom",
-    period: "",
-    features: ["SSO & SAML", "Dedicated support", "Custom integrations", "SLA guarantee"],
-    current: false,
-  },
-];
-
 const FEATURE_FLAGS = [
   { key: "ai_screening", label: "AI Candidate Screening", description: "Automatic CV parsing and scoring", enabled: true },
   { key: "nl_search", label: "Natural Language Search", description: "AI-powered candidate discovery", enabled: true },
@@ -72,22 +47,21 @@ export default function AdminPage() {
     <DashboardShell title="Admin">
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Admin Portal</h1>
-          <p className="mt-1 text-muted-foreground">
-            Manage users, billing, and platform configuration
+          <h1 className="page-heading">Admin Portal</h1>
+          <p className="page-subheading">
+            Manage users, organisation settings, and platform configuration
           </p>
         </div>
 
         <Tabs defaultValue="users">
-          <TabsList className="glass w-full justify-start overflow-x-auto">
+          <TabsList className="w-full justify-start overflow-x-auto rounded-xl bg-muted/50 p-1">
             <TabsTrigger value="users">Users</TabsTrigger>
-            <TabsTrigger value="billing">Billing</TabsTrigger>
             <TabsTrigger value="audit">Audit logs</TabsTrigger>
             <TabsTrigger value="flags">Feature flags</TabsTrigger>
           </TabsList>
 
           <TabsContent value="users" className="mt-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                   <CardTitle className="flex items-center gap-2">
@@ -100,18 +74,18 @@ export default function AdminPage() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="data-table">
                     <thead>
-                      <tr className="border-b border-border/60 bg-muted/30">
-                        <th className="px-6 py-3 text-left font-medium text-muted-foreground">User</th>
-                        <th className="px-6 py-3 text-left font-medium text-muted-foreground">Role</th>
-                        <th className="px-6 py-3 text-left font-medium text-muted-foreground">Status</th>
+                      <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Status</th>
                       </tr>
                     </thead>
                     <tbody>
                       {MOCK_USERS.map((u) => (
-                        <tr key={u.id} className="border-b border-border/40">
-                          <td className="px-6 py-4">
+                        <tr key={u.id}>
+                          <td>
                             <div className="flex items-center gap-3">
                               <Avatar className="h-8 w-8">
                                 <AvatarFallback className="bg-primary/10 text-xs text-primary">
@@ -124,10 +98,10 @@ export default function AdminPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4">
+                          <td>
                             <Badge variant="secondary">{ROLE_LABELS[u.role]}</Badge>
                           </td>
-                          <td className="px-6 py-4">
+                          <td>
                             <Badge variant={u.isActive ? "success" : "outline"}>
                               {u.isActive ? "Active" : "Inactive"}
                             </Badge>
@@ -141,47 +115,8 @@ export default function AdminPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="billing" className="mt-6">
-            <div className="grid gap-6 lg:grid-cols-3">
-              {PLANS.map((plan) => (
-                <Card
-                  key={plan.name}
-                  className={`glass-card border-white/20 dark:border-gray-700/30 ${
-                    plan.current ? "ring-2 ring-primary" : ""
-                  }`}
-                >
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle>{plan.name}</CardTitle>
-                      {plan.current && <Badge>Current plan</Badge>}
-                    </div>
-                    <div className="mt-2">
-                      <span className="text-3xl font-bold">{plan.price}</span>
-                      <span className="text-muted-foreground">{plan.period}</span>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-2">
-                      {plan.features.map((f) => (
-                        <li key={f} className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <CreditCard className="h-3.5 w-3.5 shrink-0 text-primary" />
-                          {f}
-                        </li>
-                      ))}
-                    </ul>
-                    {!plan.current && (
-                      <Button variant="outline" className="mt-4 w-full">
-                        {plan.name === "Enterprise" ? "Contact sales" : "Upgrade"}
-                      </Button>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </TabsContent>
-
           <TabsContent value="audit" className="mt-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="h-5 w-5" />
@@ -192,7 +127,7 @@ export default function AdminPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/60 py-16 text-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 py-16 text-center">
                   <Shield className="h-12 w-12 text-muted-foreground" />
                   <p className="mt-4 font-medium">Audit log viewer coming soon</p>
                   <p className="mt-1 max-w-sm text-sm text-muted-foreground">
@@ -205,7 +140,7 @@ export default function AdminPage() {
           </TabsContent>
 
           <TabsContent value="flags" className="mt-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Flag className="h-5 w-5" />
@@ -219,7 +154,7 @@ export default function AdminPage() {
                 {FEATURE_FLAGS.map((flag) => (
                   <div
                     key={flag.key}
-                    className="flex items-center justify-between rounded-lg border border-border/60 p-4"
+                    className="flex items-center justify-between rounded-xl border border-border/60 p-4"
                   >
                     <div>
                       <p className="font-medium">{flag.label}</p>

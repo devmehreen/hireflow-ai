@@ -7,7 +7,6 @@
 - [ ] Configure Redis (ElastiCache, Upstash, or similar)
 - [ ] Set up AWS S3 bucket with `STORAGE_MODE=s3`
 - [ ] Configure OpenAI API key with usage limits
-- [ ] Set up Stripe for billing (if enabled)
 - [ ] Configure Resend for transactional email
 - [ ] Enable HTTPS (via reverse proxy or platform)
 - [ ] Set `NODE_ENV=production`

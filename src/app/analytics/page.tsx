@@ -186,7 +186,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>Time to Hire by Role</CardTitle>
               <CardDescription>
@@ -219,7 +219,7 @@ export default function AnalyticsPage() {
                           if (!active || !payload?.length) return null;
                           const item = payload[0].payload as { title: string; averageDays: number; count: number };
                           return (
-                            <div className="glass-card rounded-lg border px-3 py-2 text-sm shadow-md">
+                            <div className="surface-card rounded-lg border px-3 py-2 text-sm shadow-md">
                               <p className="font-medium">{item.title}</p>
                               <p className="text-muted-foreground">{item.averageDays} days avg · {item.count} hires</p>
                             </div>
@@ -234,7 +234,7 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>Source Performance</CardTitle>
               <CardDescription>Applications by candidate source</CardDescription>
@@ -261,7 +261,7 @@ export default function AnalyticsPage() {
                           if (!active || !payload?.length) return null;
                           const item = payload[0].payload as { source: string; count: number };
                           return (
-                            <div className="glass-card rounded-lg border px-3 py-2 text-sm shadow-md">
+                            <div className="surface-card rounded-lg border px-3 py-2 text-sm shadow-md">
                               <p className="font-medium">{item.source}</p>
                               <p className="text-muted-foreground">{item.count} applications</p>
                             </div>

@@ -52,10 +52,10 @@ const ACTIVITY_ICONS: Record<ActivityType, LucideIcon> = {
 };
 
 const ACTIVITY_COLORS: Record<ActivityType, string> = {
-  application: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  interview: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
-  ai_score: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  hire: "bg-success/10 text-success",
+  application: "bg-primary/10 text-primary",
+  interview: "bg-amber/10 text-amber",
+  ai_score: "bg-emerald/10 text-emerald",
+  hire: "bg-emerald/10 text-emerald",
   comment: "bg-muted text-muted-foreground",
   job: "bg-primary/10 text-primary",
 };
@@ -110,7 +110,7 @@ export function RecentActivity({
   className,
 }: RecentActivityProps) {
   return (
-    <Card className={cn("glass-card border-white/20 dark:border-gray-700/30", className)}>
+    <Card className={cn("surface-card", className)}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>

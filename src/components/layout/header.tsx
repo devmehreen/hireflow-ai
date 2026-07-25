@@ -46,7 +46,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
   const unreadCount = MOCK_NOTIFICATIONS.filter((n) => n.unread).length;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border/50 bg-background/70 px-4 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border/60 bg-card/95 px-4 backdrop-blur-sm sm:px-6">
       <Button
         variant="ghost"
         size="icon"
@@ -58,17 +58,17 @@ export function Header({ onMenuClick, title }: HeaderProps) {
       </Button>
 
       {title && (
-        <h1 className="hidden text-lg font-semibold tracking-tight sm:block">
+        <h1 className="hidden font-heading text-lg font-semibold tracking-tight sm:block">
           {title}
         </h1>
       )}
 
       <div className="relative ml-auto flex flex-1 items-center gap-2 sm:max-w-md lg:max-w-lg">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
           placeholder="Search jobs, candidates..."
-          className="glass h-9 w-full border-white/20 pl-9 dark:border-gray-700/30"
+          className="h-9 w-full pl-9"
         />
       </div>
 
@@ -78,14 +78,14 @@ export function Header({ onMenuClick, title }: HeaderProps) {
             <Button variant="ghost" size="icon" className="relative">
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+                <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald text-[10px] font-medium text-white">
                   {unreadCount}
                 </span>
               )}
               <span className="sr-only">Notifications</span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80 glass-card">
+          <DropdownMenuContent align="end" className="w-80">
             <DropdownMenuLabel>Notifications</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {MOCK_NOTIFICATIONS.map((notification) => (
@@ -136,7 +136,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                 </span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 glass-card">
+            <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">
                   <p className="text-sm font-medium">
@@ -150,7 +150,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href="/settings/profile">
+                <Link href="/settings">
                   <User className="mr-2 h-4 w-4" />
                   Profile
                 </Link>

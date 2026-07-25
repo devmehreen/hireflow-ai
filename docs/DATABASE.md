@@ -33,15 +33,14 @@ erDiagram
 ## Models
 
 ### Organisation
-Multi-tenant root entity. Each company gets one organisation with subscription plan and settings.
+Multi-tenant root entity. Each company gets one organisation with workspace settings.
 
 | Field | Type | Description |
 |-------|------|-------------|
 | id | String (cuid) | Primary key |
 | name | String | Company name |
 | slug | String (unique) | URL-safe identifier |
-| subscriptionPlan | Enum | FREE, STARTER, PROFESSIONAL, ENTERPRISE |
-| stripeCustomerId | String? | Stripe customer reference |
+| subscriptionPlan | Enum | Organisation tier (legacy schema field) |
 
 ### User
 Team member with role-based permissions.

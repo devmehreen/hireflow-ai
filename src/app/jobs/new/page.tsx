@@ -99,7 +99,7 @@ export default function NewJobPage() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>Basic information</CardTitle>
               <CardDescription>Core details about the position</CardDescription>
@@ -145,7 +145,7 @@ export default function NewJobPage() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>Employment details</CardTitle>
             </CardHeader>
@@ -235,7 +235,7 @@ export default function NewJobPage() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>Requirements</CardTitle>
             </CardHeader>

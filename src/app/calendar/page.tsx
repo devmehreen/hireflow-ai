@@ -190,7 +190,7 @@ export default function CalendarPage() {
         </div>
 
         {showForm && (
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>Schedule new interview</CardTitle>
             </CardHeader>
@@ -291,7 +291,7 @@ export default function CalendarPage() {
         )}
 
         <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="glass-card border-white/20 dark:border-gray-700/30 lg:col-span-2">
+          <Card className="surface-card lg:col-span-2">
             <CardHeader>
               <CardTitle>
                 {now.toLocaleString("en-GB", { month: "long", year: "numeric" })}
@@ -340,7 +340,7 @@ export default function CalendarPage() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>Upcoming</CardTitle>
               <CardDescription>{upcoming.length} scheduled</CardDescription>

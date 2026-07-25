@@ -21,7 +21,7 @@ HireFlow AI is a production-grade ATS designed for organisations of every size a
 - **Team Collaboration** — Notes, @mentions, ratings, and interviewer assignment
 - **Multi-Industry Support** — Jobs and AI analysis adapt to any profession, not just tech
 - **Enterprise Security** — RBAC, MFA, audit logs, rate limiting, CSRF/XSS protection
-- **Dark Mode** — Premium UI with glassmorphism, inspired by Ashby, Greenhouse, and Linear
+- **Dark Mode** — Premium UI with a human-centred design system inspired by Ashby, Greenhouse, and Linear
 
 ---
 
@@ -39,7 +39,6 @@ HireFlow AI is a production-grade ATS designed for organisations of every size a
 | Auth | NextAuth/Auth.js, JWT, MFA (TOTP) |
 | AI | OpenAI GPT-4o-mini |
 | Storage | AWS S3 / Local filesystem |
-| Payments | Stripe |
 | Testing | Jest, Playwright |
 | Deployment | Docker, Docker Compose |
 
@@ -168,7 +167,7 @@ HireFlowAI/
 
 | Role | Permissions |
 |------|------------|
-| **Owner** | Full access including billing |
+| **Owner** | Full access including organisation administration |
 | **HR Admin** | Manage users, jobs, candidates, settings |
 | **Recruiter** | Create jobs, manage candidates, schedule interviews |
 | **Hiring Manager** | View candidates, manage pipeline, schedule interviews |

@@ -186,7 +186,7 @@ export default function JobDetailPage({
 
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle>Description</CardTitle>
               </CardHeader>
@@ -197,7 +197,7 @@ export default function JobDetailPage({
               </CardContent>
             </Card>
 
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle>Applicants</CardTitle>
                 <CardDescription>
@@ -242,7 +242,7 @@ export default function JobDetailPage({
           </div>
 
           <div className="space-y-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle>Details</CardTitle>
               </CardHeader>

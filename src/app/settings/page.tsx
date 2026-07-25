@@ -49,7 +49,7 @@ export default function SettingsPage() {
         </div>
 
         <Tabs defaultValue="profile">
-          <TabsList className="glass w-full justify-start overflow-x-auto">
+          <TabsList className="w-full justify-start overflow-x-auto">
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="organisation">Organisation</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
@@ -57,7 +57,7 @@ export default function SettingsPage() {
           </TabsList>
 
           <TabsContent value="profile" className="mt-6 space-y-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <User className="h-5 w-5" />
@@ -116,7 +116,7 @@ export default function SettingsPage() {
           </TabsContent>
 
           <TabsContent value="organisation" className="mt-6 space-y-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Building2 className="h-5 w-5" />
@@ -153,7 +153,7 @@ export default function SettingsPage() {
           </TabsContent>
 
           <TabsContent value="security" className="mt-6 space-y-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5" />
@@ -199,7 +199,7 @@ export default function SettingsPage() {
           </TabsContent>
 
           <TabsContent value="appearance" className="mt-6 space-y-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle>Theme preference</CardTitle>
                 <CardDescription>Customise how HireFlow AI looks for you</CardDescription>

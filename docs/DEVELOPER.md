@@ -113,7 +113,7 @@ Located in `src/lib/ai/openai.ts`. The `analyzeCandidate()` function:
 1. Builds a prompt from job requirements and candidate profile
 2. Sends to OpenAI GPT-4o-mini with JSON response format
 3. Returns structured analysis with scores and explanations
-4. Tracks API usage for billing
+4. Tracks API usage for monitoring and cost analysis
 
 The system prompt explicitly instructs the AI to adapt to any industry — never assuming software engineering roles.
 
@@ -209,7 +209,6 @@ Rate limits apply per-user on API routes.
 | OPENAI_API_KEY | Required for AI features |
 | REDIS_URL | Required for rate limiting/caching |
 | AWS_* | Required for S3 storage in production |
-| STRIPE_* | Required for billing |
 | RESEND_API_KEY | Required for email sending |
 
 ---

@@ -3,8 +3,9 @@
 import {
   Briefcase,
   Calendar,
+  Clock,
+  FileCheck,
   Sparkles,
-  TrendingUp,
   Users,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,6 +15,8 @@ import { RecruitmentFunnelChart } from "@/components/dashboard/recruitment-funne
 import { HiringProgressChart } from "@/components/dashboard/hiring-progress-chart";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { AIScoreDistribution } from "@/components/dashboard/ai-score-distribution";
+import { AIRecommendations } from "@/components/dashboard/ai-recommendations";
+import { CandidateSources } from "@/components/dashboard/candidate-sources";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { apiFetch } from "@/lib/api/client";
 import type { ActivityItem } from "@/components/dashboard/recent-activity";
@@ -93,8 +96,8 @@ function buildActivities(stats: DashboardStats, apps: ApplicationRow[]): Activit
     items.push({
       id: "upcoming-interviews",
       type: "interview",
-      title: `${stats.upcomingInterviews} upcoming interviews`,
-      description: "Scheduled across your pipeline",
+      title: `${stats.upcomingInterviews} interviews scheduled`,
+      description: "Upcoming across your pipeline",
       timestamp: new Date(Date.now() - 30 * 60 * 1000),
       actor: "Calendar",
     });
@@ -118,7 +121,7 @@ function buildActivities(stats: DashboardStats, apps: ApplicationRow[]): Activit
       id: "hired",
       type: "hire",
       title: `${stats.hiredThisMonth} hires this month`,
-      description: "Congratulations on your recent placements",
+      description: "Recent placements across your organisation",
       timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000),
       actor: "HR Team",
     });
@@ -143,7 +146,7 @@ export default function DashboardPage() {
 
   if (statsLoading) {
     return (
-      <DashboardShell title="Dashboard">
+      <DashboardShell title="Overview">
         <LoadingSkeleton />
       </DashboardShell>
     );
@@ -153,18 +156,20 @@ export default function DashboardPage() {
   const funnelData = stats ? buildFunnelData(stats.stageBreakdown) : [];
   const scoreData = buildScoreBuckets(applications);
   const activities = stats ? buildActivities(stats, applications) : [];
+  const offersPending = stats?.stageBreakdown?.OFFER ?? 0;
 
   return (
-    <DashboardShell title="Dashboard">
+    <DashboardShell title="Overview">
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-          <p className="mt-1 text-muted-foreground">
-            Overview of your recruitment pipeline and key metrics
+          <h1 className="page-heading">Overview</h1>
+          <p className="page-subheading">
+            Your recruitment pipeline at a glance — open roles, active candidates,
+            and team activity.
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <StatCard
             title="Open Jobs"
             value={stats?.openJobs ?? 0}
@@ -178,55 +183,51 @@ export default function DashboardPage() {
             index={1}
           />
           <StatCard
-            title="Active Applications"
-            value={stats?.activeApplications ?? 0}
-            icon={TrendingUp}
+            title="Interviews Today"
+            value={stats?.upcomingInterviews ?? 0}
+            icon={Calendar}
             index={2}
           />
           <StatCard
-            title="Avg. AI Score"
-            value={stats?.averageAiScore ?? 0}
-            icon={Sparkles}
+            title="Offers Pending"
+            value={offersPending}
+            icon={FileCheck}
+            iconClassName="bg-amber/10"
             index={3}
           />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            title="Hired (30 days)"
-            value={stats?.hiredThisMonth ?? 0}
-            icon={Users}
-            iconClassName="bg-success/10"
+            title="Time to Hire"
+            value={`${stats?.timeToHire.averageDays ?? 0} days`}
+            icon={Clock}
+            iconClassName="bg-emerald/10"
             index={4}
           />
-          <StatCard
-            title="Upcoming Interviews"
-            value={stats?.upcomingInterviews ?? 0}
-            icon={Calendar}
-            index={5}
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <RecruitmentFunnelChart
+              data={funnelData}
+              title="Hiring Pipeline"
+              description="Candidate progression through each stage"
+            />
+          </div>
+          <CandidateSources />
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <RecentActivity
+            activities={activities}
+            title="Team Activity"
+            description="Latest actions from your recruitment team"
+            className="lg:col-span-2"
           />
-          <StatCard
-            title="Avg. Time to Hire"
-            value={`${stats?.timeToHire.averageDays ?? 0}d`}
-            icon={TrendingUp}
-            index={6}
-          />
-          <StatCard
-            title="New Applications"
-            value={stats?.recentApplications ?? 0}
-            icon={Briefcase}
-            index={7}
-          />
+          <AIRecommendations />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <RecruitmentFunnelChart data={funnelData} />
           <HiringProgressChart />
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-2">
           <AIScoreDistribution data={scoreData} />
-          <RecentActivity activities={activities} />
         </div>
       </div>
     </DashboardShell>

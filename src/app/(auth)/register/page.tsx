@@ -67,7 +67,7 @@ export default function RegisterPage() {
 
   if (success) {
     return (
-      <Card className="glass-card border-white/40 dark:border-white/10">
+      <Card className="surface-card">
         <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
             <CheckCircle2 className="h-7 w-7 text-success" />
@@ -84,11 +84,11 @@ export default function RegisterPage() {
   }
 
   return (
-    <Card className="glass-card border-white/40 dark:border-white/10">
+    <Card className="surface-card">
       <CardHeader className="space-y-1 text-center">
-        <CardTitle className="text-2xl font-bold">Create your workspace</CardTitle>
+        <CardTitle className="font-heading text-2xl font-semibold">Create your workspace</CardTitle>
         <CardDescription>
-          Start your 14-day free trial — no credit card required
+          Set up your organisation and start managing recruitment in minutes
         </CardDescription>
       </CardHeader>
 
@@ -218,7 +218,7 @@ export default function RegisterPage() {
                 Creating account...
               </>
             ) : (
-              "Create account"
+              "Get Started"
             )}
           </Button>
 

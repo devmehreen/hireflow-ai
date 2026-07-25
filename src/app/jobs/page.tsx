@@ -68,8 +68,8 @@ export default function JobsPage() {
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Jobs</h1>
-            <p className="mt-1 text-muted-foreground">
+            <h1 className="page-heading">Jobs</h1>
+            <p className="page-subheading">
               Manage open roles and track applicant volume
             </p>
           </div>
@@ -116,7 +116,7 @@ export default function JobsPage() {
             action={{ label: "Create job", href: "/jobs/new" }}
           />
         ) : (
-          <Card className="glass-card border-white/20 dark:border-gray-700/30">
+          <Card className="surface-card">
             <CardHeader>
               <CardTitle>All jobs</CardTitle>
               <CardDescription>
@@ -125,24 +125,21 @@ export default function JobsPage() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="data-table">
                   <thead>
-                    <tr className="border-b border-border/60 bg-muted/30">
-                      <th className="px-6 py-3 text-left font-medium text-muted-foreground">Title</th>
-                      <th className="px-6 py-3 text-left font-medium text-muted-foreground">Status</th>
-                      <th className="px-6 py-3 text-left font-medium text-muted-foreground">Department</th>
-                      <th className="px-6 py-3 text-left font-medium text-muted-foreground">Type</th>
-                      <th className="px-6 py-3 text-left font-medium text-muted-foreground">Applicants</th>
-                      <th className="px-6 py-3 text-left font-medium text-muted-foreground">Created</th>
+                    <tr>
+                      <th>Title</th>
+                      <th>Status</th>
+                      <th>Department</th>
+                      <th>Type</th>
+                      <th>Applicants</th>
+                      <th>Created</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.jobs.map((job) => (
-                      <tr
-                        key={job.id}
-                        className="border-b border-border/40 transition-colors hover:bg-muted/20"
-                      >
-                        <td className="px-6 py-4">
+                      <tr key={job.id}>
+                        <td>
                           <Link
                             href={`/jobs/${job.id}`}
                             className="font-medium text-primary hover:underline"
@@ -153,21 +150,21 @@ export default function JobsPage() {
                             <p className="mt-0.5 text-xs text-muted-foreground">{job.location}</p>
                           )}
                         </td>
-                        <td className="px-6 py-4">
+                        <td>
                           <Badge variant={STATUS_VARIANT[job.status] ?? "secondary"}>
                             {pipelineStageLabel(job.status)}
                           </Badge>
                         </td>
-                        <td className="px-6 py-4 text-muted-foreground">
+                        <td className="text-muted-foreground">
                           {job.department ?? "—"}
                         </td>
-                        <td className="px-6 py-4 text-muted-foreground">
+                        <td className="text-muted-foreground">
                           {pipelineStageLabel(job.employmentType)}
                         </td>
-                        <td className="px-6 py-4 font-medium">
+                        <td className="font-medium">
                           {job._count.applications}
                         </td>
-                        <td className="px-6 py-4 text-muted-foreground">
+                        <td className="text-muted-foreground">
                           {formatDate(job.createdAt)}
                         </td>
                       </tr>

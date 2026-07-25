@@ -7,20 +7,29 @@ import {
   BarChart3,
   Briefcase,
   Calendar,
+  ChevronDown,
   ChevronLeft,
   LayoutDashboard,
   LogOut,
   Settings,
   Shield,
-  Sparkles,
   UserCircle,
   Users,
   Workflow,
   X,
 } from "lucide-react";
+import { Logo } from "@/components/brand/logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import {
   hasPermission,
@@ -37,17 +46,8 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    label: "Jobs",
-    href: "/jobs",
-    icon: Briefcase,
-    permission: "VIEW_JOBS",
-  },
+  { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Jobs", href: "/jobs", icon: Briefcase, permission: "VIEW_JOBS" },
   {
     label: "Candidates",
     href: "/candidates",
@@ -61,7 +61,7 @@ const NAV_ITEMS: NavItem[] = [
     permission: "MANAGE_PIPELINE",
   },
   {
-    label: "Calendar",
+    label: "Interviews",
     href: "/calendar",
     icon: Calendar,
     permission: "SCHEDULE_INTERVIEWS",
@@ -72,12 +72,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: BarChart3,
     permission: "VIEW_ANALYTICS",
   },
-  {
-    label: "Team",
-    href: "/team",
-    icon: Users,
-    permission: "MANAGE_USERS",
-  },
+  { label: "Team", href: "/team", icon: Users, permission: "MANAGE_USERS" },
   {
     label: "Settings",
     href: "/settings",
@@ -108,6 +103,7 @@ export function Sidebar({
   const pathname = usePathname();
   const { data: session } = useSession();
   const user = session?.user;
+  const orgName = user?.organisationName ?? "Your organisation";
 
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (!item.permission) return true;
@@ -116,31 +112,22 @@ export function Sidebar({
   });
 
   const sidebarContent = (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-16 items-center justify-between px-4">
-        <Link
+        <Logo
           href="/dashboard"
-          className="flex items-center gap-2.5"
+          size="md"
+          variant="light"
+          showText={!collapsed}
+          className={cn(collapsed && "justify-center")}
           onClick={onClose}
-        >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-primary shadow-md shadow-primary/25">
-            <Sparkles className="h-5 w-5 text-white" />
-          </div>
-          {!collapsed && (
-            <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight">HireFlow AI</span>
-              <span className="truncate text-[11px] text-muted-foreground max-w-[140px]">
-                {user?.organisationName ?? "Your organisation"}
-              </span>
-            </div>
-          )}
-        </Link>
+        />
         <div className="flex items-center gap-1">
           {onToggleCollapse && (
             <Button
               variant="ghost"
               size="icon"
-              className="hidden h-8 w-8 lg:inline-flex"
+              className="hidden h-8 w-8 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground lg:inline-flex"
               onClick={onToggleCollapse}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
@@ -156,7 +143,7 @@ export function Sidebar({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 lg:hidden"
+              className="h-8 w-8 text-sidebar-foreground/70 hover:bg-sidebar-accent lg:hidden"
               onClick={onClose}
               aria-label="Close sidebar"
             >
@@ -166,9 +153,39 @@ export function Sidebar({
         </div>
       </div>
 
+      {/* Organisation switcher */}
+      {!collapsed && user && (
+        <div className="px-3 pb-3">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between rounded-xl border border-sidebar-border bg-sidebar-accent/60 px-3 py-2.5 text-left transition-colors hover:bg-sidebar-accent"
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-sidebar-foreground/50">
+                    Organisation
+                  </p>
+                  <p className="truncate text-sm font-medium">{orgName}</p>
+                </div>
+                <ChevronDown className="h-4 w-4 shrink-0 text-sidebar-foreground/50" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel>Switch workspace</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="font-medium">{orgName}</DropdownMenuItem>
+              <DropdownMenuItem disabled className="text-muted-foreground">
+                Add organisation (coming soon)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+
       <Separator className="bg-sidebar-border" />
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
         {visibleItems.map((item) => {
           const isActive =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -181,22 +198,24 @@ export function Sidebar({
               onClick={onClose}
               title={collapsed ? item.label : undefined}
               className={cn(
-                "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all",
+                "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
                 isActive
-                  ? "bg-primary/10 text-primary shadow-sm"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                  ? "bg-sidebar-accent text-sidebar-foreground shadow-sm"
+                  : "text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                 collapsed && "justify-center px-2"
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                  isActive
+                    ? "text-emerald"
+                    : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80"
                 )}
               />
               {!collapsed && <span>{item.label}</span>}
               {isActive && !collapsed && (
-                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary" />
+                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald" />
               )}
             </Link>
           );
@@ -206,15 +225,15 @@ export function Sidebar({
       {user && (
         <>
           <Separator className="bg-sidebar-border" />
-          <div className={cn("p-4", collapsed && "flex justify-center p-2")}>
+          <div className={cn("p-3", collapsed && "flex justify-center p-2")}>
             <div
               className={cn(
-                "flex items-center gap-3 rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-3 backdrop-blur-sm",
+                "flex items-center gap-3 rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-3",
                 collapsed && "border-0 bg-transparent p-0"
               )}
             >
-              <Avatar className="h-9 w-9 ring-2 ring-primary/20">
-                <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+              <Avatar className="h-9 w-9 ring-2 ring-emerald/20">
+                <AvatarFallback className="bg-emerald/15 text-xs font-semibold text-emerald">
                   {getInitials(user.firstName, user.lastName)}
                 </AvatarFallback>
               </Avatar>
@@ -223,7 +242,10 @@ export function Sidebar({
                   <p className="truncate text-sm font-medium">
                     {user.firstName} {user.lastName}
                   </p>
-                  <Badge variant="secondary" className="mt-1 text-[10px] font-normal">
+                  <Badge
+                    variant="secondary"
+                    className="mt-1 border-0 bg-sidebar-accent text-[10px] font-normal text-sidebar-foreground/70"
+                  >
                     {ROLE_LABELS[user.role]}
                   </Badge>
                 </div>
@@ -233,7 +255,7 @@ export function Sidebar({
               <Button
                 variant="ghost"
                 size="sm"
-                className="mt-3 w-full justify-start text-muted-foreground"
+                className="mt-2 w-full justify-start text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
                 onClick={() => signOut({ callbackUrl: "/login" })}
               >
                 <LogOut className="mr-2 h-4 w-4" />
@@ -250,7 +272,7 @@ export function Sidebar({
     <>
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-charcoal/40 lg:hidden"
           onClick={onClose}
           aria-hidden
         />
@@ -258,7 +280,7 @@ export function Sidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-sidebar/95 backdrop-blur-xl transition-all duration-300 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border transition-all duration-300 lg:static lg:translate-x-0",
           collapsed ? "w-[72px]" : "w-64",
           open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}

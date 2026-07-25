@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { DM_Sans, Fraunces } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import { Toaster } from "@/components/ui/toast";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { SessionProvider } from "@/components/providers/session-provider";
@@ -8,9 +8,22 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "HireFlow AI",
-  description: "Enterprise Applicant Tracking System powered by AI",
+  description:
+    "Enterprise Applicant Tracking System — manage candidates, streamline recruitment, and build stronger teams.",
 };
 
 export default function RootLayout({
@@ -23,7 +36,8 @@ export default function RootLayout({
       <body
         className={cn(
           "min-h-screen font-sans antialiased",
-          GeistSans.variable,
+          dmSans.variable,
+          fraunces.variable,
           GeistMono.variable
         )}
       >

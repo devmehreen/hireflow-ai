@@ -180,7 +180,7 @@ export default function CandidateDetailPage({
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             {aiText && (
-              <Card className="glass-card border-primary/20 dark:border-gray-700/30">
+              <Card className="surface-card border-emerald/20">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Sparkles className="h-5 w-5 text-primary" />
@@ -199,7 +199,7 @@ export default function CandidateDetailPage({
             )}
 
             {candidate.summary && (
-              <Card className="glass-card border-white/20 dark:border-gray-700/30">
+              <Card className="surface-card">
                 <CardHeader>
                   <CardTitle>Summary</CardTitle>
                 </CardHeader>
@@ -212,7 +212,7 @@ export default function CandidateDetailPage({
             )}
 
             {candidate.skills.length > 0 && (
-              <Card className="glass-card border-white/20 dark:border-gray-700/30">
+              <Card className="surface-card">
                 <CardHeader>
                   <CardTitle>Skills</CardTitle>
                 </CardHeader>
@@ -226,7 +226,7 @@ export default function CandidateDetailPage({
               </Card>
             )}
 
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <MessageSquare className="h-5 w-5" />
@@ -300,7 +300,7 @@ export default function CandidateDetailPage({
           </div>
 
           <div className="space-y-6">
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardHeader>
                 <CardTitle>Applications</CardTitle>
               </CardHeader>
@@ -330,7 +330,7 @@ export default function CandidateDetailPage({
             </Card>
 
             {(candidate.languages.length > 0 || candidate.certifications.length > 0) && (
-              <Card className="glass-card border-white/20 dark:border-gray-700/30">
+              <Card className="surface-card">
                 <CardHeader>
                   <CardTitle>Experience & credentials</CardTitle>
                 </CardHeader>
@@ -359,7 +359,7 @@ export default function CandidateDetailPage({
               </Card>
             )}
 
-            <Card className="glass-card border-white/20 dark:border-gray-700/30">
+            <Card className="surface-card">
               <CardContent className="p-4 text-sm text-muted-foreground">
                 Added {formatDate(candidate.createdAt)}
               </CardContent>

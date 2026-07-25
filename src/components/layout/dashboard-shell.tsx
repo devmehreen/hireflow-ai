@@ -47,7 +47,7 @@ export function DashboardShell({
 
         <main
           className={cn(
-            "flex-1 overflow-y-auto bg-gradient-to-br from-background via-background to-muted/20 p-4 sm:p-6 lg:p-8",
+            "flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8",
             className
           )}
         >
