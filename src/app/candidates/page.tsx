@@ -1,243 +1,216 @@
 "use client";
 
+import { Suspense, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
-import { useDropzone } from "react-dropzone";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Loader2,
-  Search,
-  Sparkles,
-  Upload,
-  UserCircle,
-} from "lucide-react";
-import { CandidateCard } from "@/components/candidates/candidate-card";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2, Plus, Search, UserCircle, X } from "lucide-react";
+import { CandidateTable } from "@/components/candidates/candidate-table";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { apiFetch, buildQuery } from "@/lib/api/client";
-import { toast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
+import { pipelineStageLabel } from "@/lib/utils";
+import {
+  CANDIDATE_SOURCES,
+  CANDIDATE_STAGES,
+  type CandidateWithMeta,
+} from "@/features/candidates/types";
+import type { CandidateStage } from "@prisma/client";
 
-interface Candidate {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string | null;
-  city?: string | null;
-  country?: string | null;
-  summary?: string | null;
-  skills: string[];
-  tags: string[];
-  source: string | null;
-  createdAt: string;
-  _count: { applications: number; documents: number };
-}
+function CandidatesContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
-interface SearchResult extends Candidate {
-  relevanceScore?: number;
-  reason?: string;
-}
+  const search = searchParams.get("search") ?? "";
+  const stage = searchParams.get("stage") ?? "";
+  const appliedRole = searchParams.get("role") ?? "";
+  const source = searchParams.get("source") ?? "";
 
-export default function CandidatesPage() {
-  const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [nlQuery, setNlQuery] = useState("");
-  const [nlResults, setNlResults] = useState<SearchResult[] | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
+  const debouncedSearch = useDebouncedValue(search, 300);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["candidates", search],
-    queryFn: () =>
-      apiFetch<{ candidates: Candidate[]; pagination: { total: number } }>(
-        `/api/candidates${buildQuery({ search: search || undefined, limit: 50 })}`
-      ),
-  });
-
-  const uploadMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/candidates", {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? "Upload failed");
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === null || value === "") params.delete(key);
+        else params.set(key, value);
       }
-      return res.json();
+      router.replace(`/candidates?${params.toString()}`, { scroll: false });
     },
-    onSuccess: () => {
-      toast({ title: "CV uploaded", description: "Candidate profile created from CV.", variant: "success" });
-      queryClient.invalidateQueries({ queryKey: ["candidates"] });
-    },
-    onError: (err: Error) => {
-      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
-    },
-  });
-
-  const onDrop = useCallback(
-    (acceptedFiles: File[]) => {
-      if (acceptedFiles[0]) uploadMutation.mutate(acceptedFiles[0]);
-    },
-    [uploadMutation]
+    [router, searchParams]
   );
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop,
-    accept: {
-      "application/pdf": [".pdf"],
-      "application/msword": [".doc"],
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
-    },
-    maxFiles: 1,
-    disabled: uploadMutation.isPending,
+  const queryString = useMemo(
+    () =>
+      buildQuery({
+        search: debouncedSearch || undefined,
+        stage: stage || undefined,
+        appliedRole: appliedRole || undefined,
+        source: source || undefined,
+        limit: 100,
+      }),
+    [debouncedSearch, stage, appliedRole, source]
+  );
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["candidates", debouncedSearch, stage, appliedRole, source],
+    queryFn: () =>
+      apiFetch<{
+        candidates: CandidateWithMeta[];
+        pagination: { total: number };
+      }>(`/api/candidates${queryString}`),
   });
 
-  async function handleNaturalLanguageSearch(e: React.FormEvent) {
-    e.preventDefault();
-    if (nlQuery.length < 3) return;
+  const hasFilters = Boolean(search || stage || appliedRole || source);
+  const total = data?.pagination.total ?? 0;
 
-    setIsSearching(true);
-    try {
-      const result = await apiFetch<{ results: SearchResult[] }>(
-        "/api/candidates/search",
-        {
-          method: "POST",
-          body: JSON.stringify({ query: nlQuery }),
-        }
-      );
-      setNlResults(result.results);
-    } catch (err) {
-      toast({
-        title: "Search failed",
-        description: err instanceof Error ? err.message : "Unknown error",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSearching(false);
-    }
+  function clearFilters() {
+    router.replace("/candidates", { scroll: false });
   }
 
-  const displayCandidates: Array<Candidate | SearchResult> = nlResults ?? data?.candidates ?? [];
-
   return (
-    <DashboardShell title="Candidates">
-      <div className="space-y-6">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="page-heading">Candidates</h1>
           <p className="page-subheading">
-            Search, upload, and manage your talent pool
+            {isLoading
+              ? "Loading candidates…"
+              : `${total} candidate${total !== 1 ? "s" : ""} in your workspace`}
           </p>
         </div>
-
-        <Card className="surface-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              AI-powered search
-            </CardTitle>
-            <CardDescription>
-              Describe who you&apos;re looking for in natural language
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleNaturalLanguageSearch} className="flex gap-2">
-              <Input
-                placeholder='e.g. "Senior React developer with fintech experience in London"'
-                value={nlQuery}
-                onChange={(e) => setNlQuery(e.target.value)}
-                className="flex-1"
-              />
-              <Button type="submit" disabled={isSearching || nlQuery.length < 3}>
-                {isSearching ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <Search />
-                )}
-                Search
-              </Button>
-              {nlResults && (
-                <Button type="button" variant="outline" onClick={() => setNlResults(null)}>
-                  Clear
-                </Button>
-              )}
-            </form>
-          </CardContent>
-        </Card>
-
-        <div
-          {...getRootProps()}
-          className={cn(
-            "surface-card cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
-            isDragActive
-              ? "border-primary bg-primary/5"
-              : "border-border/60 hover:border-primary/40 hover:bg-muted/20"
-          )}
-        >
-          <input {...getInputProps()} />
-          <div className="flex flex-col items-center gap-3">
-            {uploadMutation.isPending ? (
-              <Loader2 className="h-10 w-10 animate-spin text-primary" />
-            ) : (
-              <Upload className="h-10 w-10 text-muted-foreground" />
-            )}
-            <div>
-              <p className="font-medium">
-                {isDragActive ? "Drop CV here" : "Upload candidate CV"}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Drag & drop PDF or Word documents — AI will parse and create a profile
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Filter by name, email, or skill..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setNlResults(null);
-            }}
-            className="pl-9"
-          />
-        </div>
-
-        {isLoading && !nlResults ? (
-          <LoadingSkeleton showCharts={false} showStats={false} />
-        ) : displayCandidates.length === 0 ? (
-          <EmptyState
-            icon={UserCircle}
-            title="No candidates found"
-            description="Upload a CV or adjust your search criteria."
-          />
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {displayCandidates.map((candidate) => (
-              <CandidateCard
-                key={candidate.id}
-                candidate={{
-                  ...candidate,
-                  reason: "reason" in candidate ? candidate.reason : undefined,
-                }}
-              />
-            ))}
-          </div>
-        )}
+        <Button asChild>
+          <Link href="/candidates/new">
+            <Plus />
+            Add Candidate
+          </Link>
+        </Button>
       </div>
+
+      <div className="surface-card space-y-4 p-4">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+          <div className="relative lg:col-span-2">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search name, email, role, location, skills…"
+              value={search}
+              onChange={(e) => updateParams({ search: e.target.value || null })}
+              className="pl-9"
+              aria-label="Search candidates"
+            />
+          </div>
+
+          <Select
+            value={stage || "all"}
+            onValueChange={(v) => updateParams({ stage: v === "all" ? null : v })}
+          >
+            <SelectTrigger aria-label="Filter by stage">
+              <SelectValue placeholder="All stages" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All stages</SelectItem>
+              {CANDIDATE_STAGES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {pipelineStageLabel(s)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={source || "all"}
+            onValueChange={(v) => updateParams({ source: v === "all" ? null : v })}
+          >
+            <SelectTrigger aria-label="Filter by source">
+              <SelectValue placeholder="All sources" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All sources</SelectItem>
+              {CANDIDATE_SOURCES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Input
+            placeholder="Filter by applied role…"
+            value={appliedRole}
+            onChange={(e) => updateParams({ role: e.target.value || null })}
+            className="sm:max-w-xs"
+            aria-label="Filter by applied role"
+          />
+          {hasFilters && (
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              <X className="h-4 w-4" />
+              Clear filters
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <LoadingSkeleton showCharts={false} showStats={false} />
+      ) : isError ? (
+        <div className="surface-card flex flex-col items-center gap-4 p-10 text-center">
+          <p className="text-destructive">
+            {error instanceof Error
+              ? error.message
+              : "Failed to load candidates."}
+          </p>
+          <Button variant="outline" onClick={() => refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : !data?.candidates.length ? (
+        <EmptyState
+          icon={UserCircle}
+          title={hasFilters ? "No candidates match your filters" : "No candidates yet"}
+          description={
+            hasFilters
+              ? "Try adjusting your search or filters."
+              : "Add your first candidate to start building your talent pool."
+          }
+          action={
+            hasFilters
+              ? undefined
+              : { label: "Add Candidate", href: "/candidates/new" }
+          }
+        />
+      ) : (
+        <CandidateTable candidates={data.candidates} />
+      )}
+
+      {isLoading && debouncedSearch !== search && (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          Searching…
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function CandidatesPage() {
+  return (
+    <DashboardShell title="Candidates">
+      <Suspense fallback={<LoadingSkeleton showCharts={false} showStats={false} />}>
+        <CandidatesContent />
+      </Suspense>
     </DashboardShell>
   );
 }

@@ -56,6 +56,15 @@ enum EmploymentType {
   FREELANCE
 }
 
+enum CandidateStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
 enum PipelineStage {
   APPLIED
   SCREENING
@@ -199,6 +208,7 @@ model User {
   interviewsCreated    Interview[]  @relation("InterviewCreator")
   auditLogs            AuditLog[]
   notifications        Notification[]
+  candidatesCreated    Candidate[]  @relation("CandidatesCreated")
 
   @@index([organisationId])
   @@index([email])
@@ -308,17 +318,30 @@ model Candidate {
   references           Json      @default("[]")
   source               String?
   tags                 String[]  @default([])
+  currentJobTitle      String?
+  appliedRole          String?
+  company              String?
+  employmentType       String?
+  salaryExpectation    String?
+  yearsOfExperience    Int?
+  currentStage         CandidateStage @default(APPLIED)
+  recruiterNotes       String?   @db.Text
+  createdById          String?
   organisationId       String
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
   organisation         Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  createdBy            User?        @relation("CandidatesCreated", fields: [createdById], references: [id], onDelete: SetNull)
   applications         Application[]
   documents            Document[]
   notes                Note[]
   ratings              CandidateRating[]
 
   @@index([organisationId])
+  @@index([organisationId, currentStage])
+  @@index([organisationId, appliedRole])
+  @@index([organisationId, createdAt])
   @@index([email])
   @@index([lastName, firstName])
 }

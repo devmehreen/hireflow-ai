@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Building2, CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import {
   Card,
@@ -24,17 +26,17 @@ export default function RegisterPage() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const submittingRef = useRef(false);
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
     defaultValues: {
-      organisationName: "",
-      firstName: "",
-      lastName: "",
+      fullName: "",
       email: "",
       password: "",
       confirmPassword: "",
@@ -42,6 +44,8 @@ export default function RegisterPage() {
   });
 
   async function onSubmit(data: SignUpInput) {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setServerError(null);
 
     try {
@@ -54,16 +58,46 @@ export default function RegisterPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        setServerError(result.error ?? "Registration failed. Please try again.");
+        if (result.details) {
+          for (const [field, messages] of Object.entries(result.details)) {
+            const message = (messages as string[])[0];
+            if (message && field in data) {
+              setError(field as keyof SignUpInput, { message });
+            }
+          }
+        }
+        setServerError(
+          result.error ?? "Registration failed. Please try again."
+        );
+        return;
+      }
+
+      const signInResult = await signIn("credentials", {
+        email: data.email.toLowerCase(),
+        password: data.password,
+        redirect: false,
+      });
+
+      if (signInResult?.error) {
+        router.push("/login?registered=true");
         return;
       }
 
       setSuccess(true);
-      setTimeout(() => router.push("/login"), 2000);
-    } catch {
-      setServerError("Something went wrong. Please try again.");
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setServerError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      submittingRef.current = false;
     }
   }
+
+  const disabled = isSubmitting || submittingRef.current;
 
   if (success) {
     return (
@@ -75,7 +109,7 @@ export default function RegisterPage() {
           <div className="space-y-1">
             <h2 className="text-xl font-semibold">Account created</h2>
             <p className="text-sm text-muted-foreground">
-              Redirecting you to sign in...
+              Taking you to your dashboard…
             </p>
           </div>
         </CardContent>
@@ -86,13 +120,15 @@ export default function RegisterPage() {
   return (
     <Card className="surface-card">
       <CardHeader className="space-y-1 text-center">
-        <CardTitle className="font-heading text-2xl font-semibold">Create your workspace</CardTitle>
+        <CardTitle className="font-heading text-2xl font-semibold">
+          Create account
+        </CardTitle>
         <CardDescription>
-          Set up your organisation and start managing recruitment in minutes
+          Set up your workspace to explore the platform
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)}>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <CardContent className="space-y-4">
           {serverError && (
             <div
@@ -104,67 +140,30 @@ export default function RegisterPage() {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="organisationName">Organisation name</Label>
-            <div className="relative">
-              <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="organisationName"
-                placeholder="Acme Corp"
-                disabled={isSubmitting}
-                className={cn("pl-10", errors.organisationName && "border-destructive")}
-                {...register("organisationName")}
-              />
-            </div>
-            {errors.organisationName && (
+            <Label htmlFor="fullName">Full name</Label>
+            <Input
+              id="fullName"
+              placeholder="Jane Smith"
+              autoComplete="name"
+              disabled={disabled}
+              className={cn(errors.fullName && "border-destructive")}
+              {...register("fullName")}
+            />
+            {errors.fullName && (
               <p className="text-xs text-destructive">
-                {errors.organisationName.message}
+                {errors.fullName.message}
               </p>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="firstName">First name</Label>
-              <Input
-                id="firstName"
-                placeholder="Jane"
-                autoComplete="given-name"
-                disabled={isSubmitting}
-                className={cn(errors.firstName && "border-destructive")}
-                {...register("firstName")}
-              />
-              {errors.firstName && (
-                <p className="text-xs text-destructive">
-                  {errors.firstName.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lastName">Last name</Label>
-              <Input
-                id="lastName"
-                placeholder="Smith"
-                autoComplete="family-name"
-                disabled={isSubmitting}
-                className={cn(errors.lastName && "border-destructive")}
-                {...register("lastName")}
-              />
-              {errors.lastName && (
-                <p className="text-xs text-destructive">
-                  {errors.lastName.message}
-                </p>
-              )}
-            </div>
-          </div>
-
           <div className="space-y-2">
-            <Label htmlFor="email">Work email</Label>
+            <Label htmlFor="email">Email address</Label>
             <Input
               id="email"
               type="email"
               placeholder="you@company.com"
               autoComplete="email"
-              disabled={isSubmitting}
+              disabled={disabled}
               className={cn(errors.email && "border-destructive")}
               {...register("email")}
             />
@@ -175,12 +174,11 @@ export default function RegisterPage() {
 
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
-              placeholder="Min. 8 characters"
+              placeholder="At least 8 characters"
               autoComplete="new-password"
-              disabled={isSubmitting}
+              disabled={disabled}
               className={cn(errors.password && "border-destructive")}
               {...register("password")}
             />
@@ -193,12 +191,11 @@ export default function RegisterPage() {
 
           <div className="space-y-2">
             <Label htmlFor="confirmPassword">Confirm password</Label>
-            <Input
+            <PasswordInput
               id="confirmPassword"
-              type="password"
               placeholder="Repeat your password"
               autoComplete="new-password"
-              disabled={isSubmitting}
+              disabled={disabled}
               className={cn(errors.confirmPassword && "border-destructive")}
               {...register("confirmPassword")}
             />
@@ -208,28 +205,31 @@ export default function RegisterPage() {
               </p>
             )}
           </div>
-        </CardContent>
 
-        <CardFooter className="flex flex-col gap-4">
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? (
+          <Button type="submit" className="w-full" disabled={disabled}>
+            {disabled ? (
               <>
                 <Loader2 className="animate-spin" />
-                Creating account...
+                Creating account…
               </>
             ) : (
-              "Get Started"
+              "Create account"
             )}
           </Button>
-
-          <p className="text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link href="/login" className="font-medium text-primary hover:underline">
-              Sign in
-            </Link>
-          </p>
-        </CardFooter>
+        </CardContent>
       </form>
+
+      <CardFooter className="flex flex-col gap-4 pt-0">
+        <p className="w-full text-center text-sm text-muted-foreground">
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-medium text-primary hover:underline"
+          >
+            Sign in
+          </Link>
+        </p>
+      </CardFooter>
     </Card>
   );
 }

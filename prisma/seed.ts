@@ -1,4 +1,4 @@
-import { PrismaClient, PipelineStage } from "@prisma/client";
+import { PrismaClient, PipelineStage, CandidateStage } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
 
 const prisma = new PrismaClient();
@@ -357,16 +357,57 @@ async function main() {
   ];
 
   const candidates = await Promise.all(
-    candidatesData.map((data) =>
-      prisma.candidate.create({
+    candidatesData.map((data, index) => {
+      const stages: CandidateStage[] = [
+        "INTERVIEW",
+        "SCREENING",
+        "OFFER",
+        "APPLIED",
+        "INTERVIEW",
+        "APPLIED",
+        "SCREENING",
+        "HIRED",
+      ];
+      const sources = [
+        "LinkedIn",
+        "Indeed",
+        "Referral",
+        "Careers page",
+        "Recruitment agency",
+        "LinkedIn",
+        "Indeed",
+        "Referral",
+      ];
+      const appliedRoles = [
+        "Registered Nurse - ICU",
+        "Warehouse Manager",
+        "Financial Analyst",
+        "Electrician",
+        "Primary School Teacher",
+        "Registered Nurse - ICU",
+        "Financial Analyst",
+        "Warehouse Manager",
+      ];
+      const currentJob =
+        data.employmentHistory.find((e) => e.current) ?? data.employmentHistory[0];
+
+      return prisma.candidate.create({
         data: {
           ...data,
           organisationId: org.id,
+          createdById: recruiter.id,
           employmentHistory: data.employmentHistory,
           education: data.education,
+          currentStage: stages[index] ?? "APPLIED",
+          appliedRole: appliedRoles[index] ?? jobs[0].title,
+          source: sources[index] ?? "Other",
+          currentJobTitle: currentJob?.title,
+          company: currentJob?.company,
+          yearsOfExperience: [6, 8, 4, 5, 4, 3, 4, 6][index] ?? 3,
+          employmentType: "FULL_TIME",
         },
-      })
-    )
+      });
+    })
   );
 
   // ─── Applications with AI Scores ───────────────────────────────────────────

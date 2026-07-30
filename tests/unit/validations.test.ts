@@ -2,12 +2,10 @@ import { jobSchema, signUpSchema, loginSchema } from "@/lib/validations";
 
 describe("signUpSchema", () => {
   const validInput = {
-    firstName: "Sarah",
-    lastName: "Chen",
+    fullName: "Sarah Chen",
     email: "sarah@company.com",
     password: "SecurePass123",
     confirmPassword: "SecurePass123",
-    organisationName: "Acme Corp",
   };
 
   it("accepts valid sign up data", () => {
@@ -23,11 +21,19 @@ describe("signUpSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects weak passwords", () => {
+  it("rejects passwords shorter than 8 characters", () => {
     const result = signUpSchema.safeParse({
       ...validInput,
       password: "weak",
       confirmPassword: "weak",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects missing full name", () => {
+    const result = signUpSchema.safeParse({
+      ...validInput,
+      fullName: "",
     });
     expect(result.success).toBe(false);
   });
@@ -46,6 +52,14 @@ describe("loginSchema", () => {
     const result = loginSchema.safeParse({
       email: "not-an-email",
       password: "SecurePass123",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects empty password", () => {
+    const result = loginSchema.safeParse({
+      email: "sarah@company.com",
+      password: "",
     });
     expect(result.success).toBe(false);
   });

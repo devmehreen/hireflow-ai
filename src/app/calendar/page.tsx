@@ -350,7 +350,7 @@ export default function CalendarPage() {
                 <EmptyState
                   icon={CalendarIcon}
                   title="No upcoming interviews"
-                  description="Schedule your first interview to get started."
+                  description="Schedule your first interview to begin using the calendar."
                   className="py-8"
                 />
               ) : (

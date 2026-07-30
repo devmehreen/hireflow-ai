@@ -23,7 +23,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "HireFlow AI",
   description:
-    "Enterprise Applicant Tracking System — manage candidates, streamline recruitment, and build stronger teams.",
+    "AI-powered applicant tracking system — CV parsing, natural language search, hiring pipeline, and recruitment analytics.",
 };
 
 export default function RootLayout({

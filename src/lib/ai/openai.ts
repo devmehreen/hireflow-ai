@@ -3,9 +3,16 @@ import { prisma } from "@/lib/db/prisma";
 import type { ParsedCV } from "@/lib/documents/parser";
 import type { Job } from "@prisma/client";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+let openaiClient: OpenAI | null = null;
+
+function getOpenAI(): OpenAI {
+  if (!openaiClient) {
+    openaiClient = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+  return openaiClient;
+}
 
 export interface AIAnalysisResult {
   suitabilityScore: number;
@@ -32,7 +39,7 @@ export async function analyzeCandidate(
 ): Promise<AIAnalysisResult> {
   const prompt = buildAnalysisPrompt(candidate, job);
 
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-4o-mini",
     messages: [
       {
@@ -86,7 +93,7 @@ export async function generateInterviewQuestions(
   competency: string[];
   followUp: string[];
 }> {
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-4o-mini",
     messages: [
       {
@@ -151,7 +158,7 @@ export async function naturalLanguageSearch(
     education: c.education,
   }));
 
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-4o-mini",
     messages: [
       {
@@ -225,7 +232,7 @@ export async function compareCandidates(
     ? `Job: ${job.title}\nIndustry: ${job.industry ?? "General"}\nRequired Skills: ${job.requiredSkills.join(", ")}\nDescription: ${job.description.slice(0, 1500)}`
     : "No specific job context — compare candidates generally for hiring potential.";
 
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-4o-mini",
     messages: [
       {
@@ -271,7 +278,7 @@ export async function generateEmail(
   context: Record<string, string>,
   organisationId: string
 ): Promise<{ subject: string; body: string }> {
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "gpt-4o-mini",
     messages: [
       {

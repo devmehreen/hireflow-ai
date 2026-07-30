@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useSession } from "next-auth/react";
 import { Header } from "@/components/layout/header";
 import { Sidebar } from "@/components/layout/sidebar";
+import { AuthLoading } from "@/components/auth/auth-loading";
 import { cn } from "@/lib/utils";
 
 interface DashboardShellProps {
@@ -29,6 +31,16 @@ export function DashboardShell({
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  const { status } = useSession();
+
+  if (status === "loading") {
+    return <AuthLoading />;
+  }
+
+  if (status === "unauthenticated") {
+    return <AuthLoading />;
+  }
 
   return (
     <div className="flex min-h-screen bg-background">

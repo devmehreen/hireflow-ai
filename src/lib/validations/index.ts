@@ -2,20 +2,18 @@ import { z } from "zod";
 
 export const signUpSchema = z
   .object({
-    firstName: z.string().min(1, "First name is required").max(50),
-    lastName: z.string().min(1, "Last name is required").max(50),
-    email: z.string().email("Invalid email address"),
+    fullName: z
+      .string()
+      .min(1, "Full name is required")
+      .max(100, "Full name is too long"),
+    email: z
+      .string()
+      .min(1, "Email is required")
+      .email("Please enter a valid email address"),
     password: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .regex(/[A-Z]/, "Password must contain an uppercase letter")
-      .regex(/[a-z]/, "Password must contain a lowercase letter")
-      .regex(/[0-9]/, "Password must contain a number"),
-    confirmPassword: z.string(),
-    organisationName: z
-      .string()
-      .min(2, "Organisation name is required")
-      .max(100),
+      .min(8, "Password must be at least 8 characters"),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -23,7 +21,10 @@ export const signUpSchema = z
   });
 
 export const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z
+    .string()
+    .min(1, "Email is required")
+    .email("Please enter a valid email address"),
   password: z.string().min(1, "Password is required"),
   mfaToken: z.string().optional(),
 });
@@ -152,28 +153,54 @@ export const jobUpdateSchema = jobSchema.partial().extend({
   status: jobStatusEnum.optional(),
 });
 
-export const candidateUpdateSchema = z.object({
-  firstName: z.string().min(1).max(100).optional(),
-  lastName: z.string().min(1).max(100).optional(),
-  email: z.string().email().optional().or(z.literal("")),
-  phone: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  country: z.string().optional(),
-  linkedIn: z.string().optional(),
-  portfolio: z.string().optional(),
-  summary: z.string().max(5000).optional(),
-  skills: z.array(z.string()).optional(),
-  languages: z.array(z.string()).optional(),
-  certifications: z.array(z.string()).optional(),
-  licences: z.array(z.string()).optional(),
-  tags: z.array(z.string()).optional(),
-  source: z.string().optional(),
+const candidateStageEnum = z.enum([
+  "APPLIED",
+  "SCREENING",
+  "INTERVIEW",
+  "OFFER",
+  "HIRED",
+  "REJECTED",
+]);
+
+const candidateSourceEnum = z.enum([
+  "LinkedIn",
+  "Indeed",
+  "Referral",
+  "Careers page",
+  "Recruitment agency",
+  "Other",
+]);
+
+export const candidateCreateSchema = z.object({
+  fullName: z.string().min(1, "Full name is required").max(100),
+  email: z.string().min(1, "Email is required").email("Please enter a valid email"),
+  appliedRole: z.string().min(1, "Applied role is required").max(200),
+  currentStage: candidateStageEnum.default("APPLIED"),
+  phone: z.string().max(30).optional().or(z.literal("")),
+  location: z.string().max(200).optional().or(z.literal("")),
+  currentJobTitle: z.string().max(200).optional().or(z.literal("")),
+  company: z.string().max(200).optional().or(z.literal("")),
+  employmentType: z.string().max(100).optional().or(z.literal("")),
+  salaryExpectation: z.string().max(100).optional().or(z.literal("")),
+  yearsOfExperience: z.coerce.number().int().min(0).max(60).optional(),
+  source: candidateSourceEnum.optional().or(z.literal("")),
+  skills: z.array(z.string().min(1).max(80)).default([]),
+  summary: z.string().max(5000).optional().or(z.literal("")),
+  recruiterNotes: z.string().max(5000).optional().or(z.literal("")),
 });
+
+export const candidateUpdateSchema = candidateCreateSchema.partial();
 
 export const candidateFilterSchema = paginationSchema.extend({
   search: z.string().optional(),
+  stage: candidateStageEnum.optional(),
+  appliedRole: z.string().optional(),
+  source: candidateSourceEnum.optional(),
   tags: z.string().optional(),
+});
+
+export const candidateStageChangeSchema = z.object({
+  currentStage: candidateStageEnum,
 });
 
 export const applicationFilterSchema = paginationSchema.extend({
@@ -228,3 +255,5 @@ export type SignUpInput = z.infer<typeof signUpSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type JobInput = z.infer<typeof jobSchema>;
 export type InterviewInput = z.infer<typeof interviewSchema>;
+export type CandidateCreateInput = z.infer<typeof candidateCreateSchema>;
+export type CandidateUpdateInput = z.infer<typeof candidateUpdateSchema>;

@@ -1,8 +1,8 @@
 # HireFlow AI
 
-**Enterprise Applicant Tracking System powered by Artificial Intelligence**
+**AI-powered Applicant Tracking System — portfolio project**
 
-HireFlow AI is a production-grade ATS designed for organisations of every size and industry. Recruit for healthcare, retail, finance, construction, engineering, hospitality, education, government, and any other profession — with AI that adapts dynamically to each role.
+HireFlow AI is a full-stack recruitment platform built to demonstrate software engineering, frontend development, backend integration, AI features, and UI/UX design. It supports hiring workflows across healthcare, retail, finance, construction, engineering, hospitality, education, government, and other industries.
 
 ![HireFlow AI](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?style=flat-square&logo=typescript)

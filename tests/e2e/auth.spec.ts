@@ -29,7 +29,7 @@ test.describe("Authentication", () => {
 
   test("register page renders form", async ({ page }) => {
     await page.goto("/register");
-    await expect(page.locator('input[name="firstName"], input[placeholder*="First"]')).toBeVisible();
+    await expect(page.locator('input[autocomplete="name"]')).toBeVisible();
     await expect(page.locator('input[type="email"]')).toBeVisible();
   });
 

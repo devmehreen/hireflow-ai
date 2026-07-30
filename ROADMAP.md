@@ -1,6 +1,6 @@
 # HireFlow AI — Project Roadmap
 
-> Enterprise Applicant Tracking System powered by Artificial Intelligence
+> AI-powered Applicant Tracking System — full-stack portfolio project
 
 Last updated: July 2026
 

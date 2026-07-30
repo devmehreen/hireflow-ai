@@ -7,6 +7,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
+import { Users } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -20,14 +21,6 @@ interface CandidateSourcesProps {
   data?: SourceItem[];
   className?: string;
 }
-
-const DEFAULT_SOURCES: SourceItem[] = [
-  { name: "LinkedIn", value: 38, color: "hsl(var(--primary))" },
-  { name: "Referrals", value: 24, color: "hsl(var(--emerald))" },
-  { name: "Job Boards", value: 20, color: "hsl(var(--amber))" },
-  { name: "Direct", value: 12, color: "hsl(var(--muted-foreground))" },
-  { name: "Agencies", value: 6, color: "hsl(222 17% 40%)" },
-];
 
 function CustomTooltip({
   active,
@@ -46,10 +39,9 @@ function CustomTooltip({
   );
 }
 
-export function CandidateSources({
-  data = DEFAULT_SOURCES,
-  className,
-}: CandidateSourcesProps) {
+export function CandidateSources({ data, className }: CandidateSourcesProps) {
+  const hasData = Boolean(data?.length);
+
   return (
     <Card className={cn("surface-card", className)}>
       <CardHeader>
@@ -57,38 +49,49 @@ export function CandidateSources({
         <CardDescription>Where your applicants are coming from</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-[220px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={data}
-                cx="50%"
-                cy="50%"
-                innerRadius={55}
-                outerRadius={80}
-                paddingAngle={3}
-                dataKey="value"
-              >
-                {data.map((entry) => (
-                  <Cell key={entry.name} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip content={<CustomTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {data.map((source) => (
-            <div key={source.name} className="flex items-center gap-2 text-xs">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: source.color }}
-              />
-              <span className="text-muted-foreground">{source.name}</span>
-              <span className="ml-auto font-medium">{source.value}%</span>
+        {!hasData ? (
+          <div className="flex h-[220px] flex-col items-center justify-center gap-2 text-center">
+            <Users className="h-8 w-8 text-muted-foreground/60" />
+            <p className="text-sm text-muted-foreground">
+              No source data yet. Add candidates with a source to see this chart.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={data}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={80}
+                    paddingAngle={3}
+                    dataKey="value"
+                  >
+                    {data!.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
             </div>
-          ))}
-        </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {data!.map((source) => (
+                <div key={source.name} className="flex items-center gap-2 text-xs">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: source.color }}
+                  />
+                  <span className="text-muted-foreground">{source.name}</span>
+                  <span className="ml-auto font-medium">{source.value}%</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );

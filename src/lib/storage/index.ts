@@ -2,13 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { v4 as uuidv4 } from "uuid";
 
-const ALLOWED_MIME_TYPES = [
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/msword",
-];
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+export { validateCvFile as validateFile } from "@/lib/files/validation";
 
 export interface UploadResult {
   key: string;
@@ -20,21 +14,6 @@ export interface UploadResult {
 
 function getStorageMode(): "local" | "s3" {
   return process.env.STORAGE_MODE === "s3" ? "s3" : "local";
-}
-
-export function validateFile(
-  file: { size: number; type: string; name: string }
-): { valid: boolean; error?: string } {
-  if (file.size > MAX_FILE_SIZE) {
-    return { valid: false, error: "File size exceeds 10MB limit" };
-  }
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-    return {
-      valid: false,
-      error: "Only PDF and DOCX files are allowed",
-    };
-  }
-  return { valid: true };
 }
 
 export async function uploadFile(

@@ -1,18 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireApiPermission } from "@/lib/api/auth";
 import { handleApiError } from "@/lib/api/errors";
-import { candidateFilterSchema } from "@/lib/validations";
+import {
+  candidateCreateSchema,
+  candidateFilterSchema,
+} from "@/lib/validations";
 import { candidateRepository } from "@/features/candidates/repositories/candidate-repository";
-import { z } from "zod";
-
-const createCandidateSchema = z.object({
-  firstName: z.string().min(1).max(100),
-  lastName: z.string().min(1).max(100),
-  email: z.string().email().optional().or(z.literal("")),
-  phone: z.string().optional(),
-  source: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-});
+import { parseCandidateFormData } from "@/features/candidates/form-data";
 
 export async function GET(request: Request) {
   try {
@@ -26,18 +20,17 @@ export async function GET(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
+        {
+          error: "Invalid filter parameters.",
+          details: parsed.error.flatten().fieldErrors,
+        },
         { status: 400 }
       );
     }
 
-    const tags = parsed.data.tags
-      ? parsed.data.tags.split(",").map((t) => t.trim()).filter(Boolean)
-      : undefined;
-
     const result = await candidateRepository.list(
       auth.session.user.organisationId,
-      { ...parsed.data, tags }
+      parsed.data
     );
 
     return NextResponse.json(result);
@@ -53,65 +46,68 @@ export async function POST(request: Request) {
 
     const contentType = request.headers.get("content-type") ?? "";
     const organisationId = auth.session.user.organisationId;
+    const userId = auth.session.user.id;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       const file = formData.get("file");
+      const parseWithAi = formData.get("parseWithAi") === "true";
 
-      const fieldData = {
-        firstName: String(formData.get("firstName") ?? ""),
-        lastName: String(formData.get("lastName") ?? ""),
-        email: formData.get("email") ? String(formData.get("email")) : undefined,
-        phone: formData.get("phone") ? String(formData.get("phone")) : undefined,
-        source: formData.get("source") ? String(formData.get("source")) : undefined,
-        tags: formData.get("tags")
-          ? String(formData.get("tags")).split(",").map((t) => t.trim())
-          : undefined,
-      };
+      const fieldData = parseCandidateFormData(formData);
+
+      const parsed = candidateCreateSchema.safeParse(fieldData);
+      if (!parsed.success) {
+        return NextResponse.json(
+          {
+            error: "Please check the form and try again.",
+            details: parsed.error.flatten().fieldErrors,
+          },
+          { status: 400 }
+        );
+      }
 
       if (file instanceof File) {
         const buffer = Buffer.from(await file.arrayBuffer());
         const candidate = await candidateRepository.createWithCV(
           organisationId,
-          fieldData,
+          parsed.data,
           {
             buffer,
             name: file.name,
             type: file.type,
             size: file.size,
-          }
+          },
+          userId,
+          parseWithAi
         );
         return NextResponse.json({ candidate }, { status: 201 });
       }
 
-      const parsed = createCandidateSchema.safeParse(fieldData);
-      if (!parsed.success) {
-        return NextResponse.json(
-          { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
-          { status: 400 }
-        );
-      }
-
       const candidate = await candidateRepository.create(
         organisationId,
-        parsed.data
+        parsed.data,
+        userId
       );
       return NextResponse.json({ candidate }, { status: 201 });
     }
 
     const body = await request.json();
-    const parsed = createCandidateSchema.safeParse(body);
+    const parsed = candidateCreateSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
+        {
+          error: "Please check the form and try again.",
+          details: parsed.error.flatten().fieldErrors,
+        },
         { status: 400 }
       );
     }
 
     const candidate = await candidateRepository.create(
       organisationId,
-      parsed.data
+      parsed.data,
+      userId
     );
 
     return NextResponse.json({ candidate }, { status: 201 });

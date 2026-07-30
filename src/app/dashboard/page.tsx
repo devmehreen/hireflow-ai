@@ -1,11 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import {
   Briefcase,
   Calendar,
   Clock,
   FileCheck,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,11 +17,21 @@ import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { AIScoreDistribution } from "@/components/dashboard/ai-score-distribution";
 import { AIRecommendations } from "@/components/dashboard/ai-recommendations";
 import { CandidateSources } from "@/components/dashboard/candidate-sources";
+import { StageBadge } from "@/components/candidates/stage-badge";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { apiFetch } from "@/lib/api/client";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { candidateFullName, type CandidateStats } from "@/features/candidates/types";
 import type { ActivityItem } from "@/components/dashboard/recent-activity";
 import type { FunnelStage } from "@/components/dashboard/recruitment-funnel-chart";
 import type { ScoreBucket } from "@/components/dashboard/ai-score-distribution";
+import { formatRelativeTime } from "@/lib/utils";
 
 interface DashboardStats {
   openJobs: number;
@@ -48,11 +58,34 @@ interface ApplicationRow {
   appliedAt: string;
 }
 
-function buildFunnelData(breakdown: Record<string, number>): FunnelStage[] {
-  const stages = ["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED"];
+function buildCandidateFunnelData(
+  byStage: CandidateStats["byStage"] | undefined
+): FunnelStage[] {
+  const stages = ["APPLIED", "SCREENING", "INTERVIEW", "OFFER", "HIRED"] as const;
   return stages.map((stage) => ({
     stage,
-    count: breakdown[stage] ?? 0,
+    count: byStage?.[stage] ?? 0,
+  }));
+}
+
+const SOURCE_COLORS = [
+  "hsl(var(--primary))",
+  "hsl(var(--emerald))",
+  "hsl(var(--amber))",
+  "hsl(var(--muted-foreground))",
+  "hsl(222 17% 40%)",
+  "hsl(var(--destructive))",
+];
+
+function buildSourceChartData(stats: CandidateStats | undefined) {
+  if (!stats?.bySource.length) return undefined;
+  const total = stats.bySource.reduce((sum, item) => sum + item.count, 0);
+  if (total === 0) return undefined;
+
+  return stats.bySource.map((item, index) => ({
+    name: item.source,
+    value: Math.round((item.count / total) * 100),
+    color: SOURCE_COLORS[index % SOURCE_COLORS.length],
   }));
 }
 
@@ -78,10 +111,25 @@ function buildScoreBuckets(applications: ApplicationRow[]): ScoreBucket[] {
   return buckets;
 }
 
-function buildActivities(stats: DashboardStats, apps: ApplicationRow[]): ActivityItem[] {
+function buildActivities(
+  stats: DashboardStats | undefined,
+  candidateStats: CandidateStats | undefined,
+  apps: ApplicationRow[]
+): ActivityItem[] {
   const items: ActivityItem[] = [];
 
-  if (stats.recentApplications > 0) {
+  if (candidateStats && candidateStats.recentlyAdded > 0) {
+    items.push({
+      id: "recent-candidates",
+      type: "application",
+      title: `${candidateStats.recentlyAdded} candidates added`,
+      description: "New profiles in the last 30 days",
+      timestamp: new Date(),
+      actor: "Recruitment",
+    });
+  }
+
+  if (stats && stats.recentApplications > 0) {
     items.push({
       id: "recent-apps",
       type: "application",
@@ -92,7 +140,7 @@ function buildActivities(stats: DashboardStats, apps: ApplicationRow[]): Activit
     });
   }
 
-  if (stats.upcomingInterviews > 0) {
+  if (stats && stats.upcomingInterviews > 0) {
     items.push({
       id: "upcoming-interviews",
       type: "interview",
@@ -116,7 +164,16 @@ function buildActivities(stats: DashboardStats, apps: ApplicationRow[]): Activit
     }
   }
 
-  if (stats.hiredThisMonth > 0) {
+  if (candidateStats && candidateStats.hiredCount > 0) {
+    items.push({
+      id: "hired-candidates",
+      type: "hire",
+      title: `${candidateStats.hiredCount} hired candidates`,
+      description: "Candidates marked as hired in your pipeline",
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000),
+      actor: "HR Team",
+    });
+  } else if (stats && stats.hiredThisMonth > 0) {
     items.push({
       id: "hired",
       type: "hire",
@@ -136,6 +193,11 @@ export default function DashboardPage() {
     queryFn: () => apiFetch<DashboardStats>("/api/analytics/dashboard"),
   });
 
+  const { data: candidateStats } = useQuery({
+    queryKey: ["candidate-stats"],
+    queryFn: () => apiFetch<CandidateStats>("/api/candidates/stats"),
+  });
+
   const { data: appsData } = useQuery({
     queryKey: ["dashboard-applications"],
     queryFn: () =>
@@ -153,10 +215,11 @@ export default function DashboardPage() {
   }
 
   const applications = appsData?.applications ?? [];
-  const funnelData = stats ? buildFunnelData(stats.stageBreakdown) : [];
+  const funnelData = buildCandidateFunnelData(candidateStats?.byStage);
+  const sourceData = buildSourceChartData(candidateStats);
   const scoreData = buildScoreBuckets(applications);
-  const activities = stats ? buildActivities(stats, applications) : [];
-  const offersPending = stats?.stageBreakdown?.OFFER ?? 0;
+  const activities = buildActivities(stats, candidateStats, applications);
+  const offersPending = candidateStats?.byStage?.OFFER ?? stats?.stageBreakdown?.OFFER ?? 0;
 
   return (
     <DashboardShell title="Overview">
@@ -178,7 +241,7 @@ export default function DashboardPage() {
           />
           <StatCard
             title="Active Candidates"
-            value={stats?.totalCandidates ?? 0}
+            value={candidateStats?.total ?? stats?.totalCandidates ?? 0}
             icon={Users}
             index={1}
           />
@@ -208,12 +271,45 @@ export default function DashboardPage() {
           <div className="lg:col-span-2">
             <RecruitmentFunnelChart
               data={funnelData}
-              title="Hiring Pipeline"
-              description="Candidate progression through each stage"
+              title="Candidate Pipeline"
+              description="Candidates by hiring stage in your organisation"
             />
           </div>
-          <CandidateSources />
+          <CandidateSources data={sourceData} />
         </div>
+
+        {candidateStats && candidateStats.recentCandidates.length > 0 && (
+          <Card className="surface-card">
+            <CardHeader>
+              <CardTitle>Recent candidates</CardTitle>
+              <CardDescription>
+                Latest profiles added to your talent pool
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-border/60">
+              {candidateStats.recentCandidates.map((candidate) => (
+                <Link
+                  key={candidate.id}
+                  href={`/candidates/${candidate.id}`}
+                  className="flex flex-col gap-2 py-3 transition-colors first:pt-0 last:pb-0 hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="font-medium">{candidateFullName(candidate)}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {candidate.appliedRole ?? "No applied role"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <StageBadge stage={candidate.currentStage} />
+                    <time className="text-xs text-muted-foreground">
+                      {formatRelativeTime(candidate.createdAt)}
+                    </time>
+                  </div>
+                </Link>
+              ))}
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-3">
           <RecentActivity

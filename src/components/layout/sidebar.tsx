@@ -256,7 +256,7 @@ export function Sidebar({
                 variant="ghost"
                 size="sm"
                 className="mt-2 w-full justify-start text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                onClick={() => signOut({ callbackUrl: "/login" })}
+                onClick={() => signOut({ callbackUrl: "/" })}
               >
                 <LogOut className="mr-2 h-4 w-4" />
                 Sign out

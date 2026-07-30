@@ -1,40 +1,109 @@
+import type { CandidateStage } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
+import { splitFullName } from "@/lib/auth/name";
 import { parseDocument } from "@/lib/documents/parser";
 import { naturalLanguageSearch, compareCandidates } from "@/lib/ai/openai";
-import { uploadFile, validateFile } from "@/lib/storage/index";
+import { uploadFile, validateFile, deleteFile } from "@/lib/storage/index";
+import type { CandidateCreateInput } from "@/lib/validations";
+import type { CandidateListFilters, CandidateStats } from "@/features/candidates/types";
+import { CANDIDATE_STAGES } from "@/features/candidates/types";
 import type { Prisma } from "@prisma/client";
 
-export interface CandidateListFilters {
-  search?: string;
-  tags?: string[];
-  page?: number;
-  limit?: number;
+function parseLocation(location?: string) {
+  if (!location?.trim()) return { city: undefined, country: undefined };
+  const parts = location.split(",").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) return { city: undefined, country: undefined };
+  if (parts.length === 1) return { city: parts[0], country: undefined };
+  return { city: parts[0], country: parts.slice(1).join(", ") };
 }
 
-export interface CreateCandidateInput {
-  firstName: string;
-  lastName: string;
-  email?: string;
-  phone?: string;
-  source?: string;
-  tags?: string[];
+function toCandidateData(
+  input: CandidateCreateInput,
+  organisationId: string,
+  createdById?: string
+): Prisma.CandidateCreateInput {
+  const { firstName, lastName } = splitFullName(input.fullName);
+  const { city, country } = parseLocation(input.location);
+
+  return {
+    firstName,
+    lastName,
+    email: input.email,
+    phone: input.phone || undefined,
+    city,
+    country,
+    currentJobTitle: input.currentJobTitle || undefined,
+    appliedRole: input.appliedRole,
+    company: input.company || undefined,
+    employmentType: input.employmentType || undefined,
+    salaryExpectation: input.salaryExpectation || undefined,
+    yearsOfExperience: input.yearsOfExperience ?? undefined,
+    currentStage: input.currentStage,
+    source: input.source || undefined,
+    skills: input.skills ?? [],
+    summary: input.summary || undefined,
+    recruiterNotes: input.recruiterNotes || undefined,
+    organisation: { connect: { id: organisationId } },
+    ...(createdById && { createdBy: { connect: { id: createdById } } }),
+  };
+}
+
+function toCandidateUpdateData(
+  input: Partial<CandidateCreateInput>
+): Prisma.CandidateUpdateInput {
+  const data: Prisma.CandidateUpdateInput = {};
+
+  if (input.fullName !== undefined) {
+    const { firstName, lastName } = splitFullName(input.fullName);
+    data.firstName = firstName;
+    data.lastName = lastName;
+  }
+  if (input.email !== undefined) data.email = input.email;
+  if (input.phone !== undefined) data.phone = input.phone || null;
+  if (input.location !== undefined) {
+    const { city, country } = parseLocation(input.location);
+    data.city = city ?? null;
+    data.country = country ?? null;
+  }
+  if (input.currentJobTitle !== undefined) data.currentJobTitle = input.currentJobTitle || null;
+  if (input.appliedRole !== undefined) data.appliedRole = input.appliedRole;
+  if (input.company !== undefined) data.company = input.company || null;
+  if (input.employmentType !== undefined) data.employmentType = input.employmentType || null;
+  if (input.salaryExpectation !== undefined) data.salaryExpectation = input.salaryExpectation || null;
+  if (input.yearsOfExperience !== undefined) data.yearsOfExperience = input.yearsOfExperience ?? null;
+  if (input.currentStage !== undefined) data.currentStage = input.currentStage;
+  if (input.source !== undefined) data.source = input.source || null;
+  if (input.skills !== undefined) data.skills = input.skills;
+  if (input.summary !== undefined) data.summary = input.summary || null;
+  if (input.recruiterNotes !== undefined) data.recruiterNotes = input.recruiterNotes || null;
+
+  return data;
 }
 
 export class CandidateRepository {
   async list(organisationId: string, filters: CandidateListFilters = {}) {
     const page = filters.page ?? 1;
-    const limit = filters.limit ?? 20;
+    const limit = filters.limit ?? 50;
     const skip = (page - 1) * limit;
 
     const where: Prisma.CandidateWhereInput = {
       organisationId,
-      ...(filters.tags?.length && { tags: { hasSome: filters.tags } }),
+      ...(filters.stage && { currentStage: filters.stage }),
+      ...(filters.appliedRole && {
+        appliedRole: { contains: filters.appliedRole, mode: "insensitive" },
+      }),
+      ...(filters.source && { source: filters.source }),
       ...(filters.search && {
         OR: [
           { firstName: { contains: filters.search, mode: "insensitive" } },
           { lastName: { contains: filters.search, mode: "insensitive" } },
           { email: { contains: filters.search, mode: "insensitive" } },
+          { currentJobTitle: { contains: filters.search, mode: "insensitive" } },
+          { appliedRole: { contains: filters.search, mode: "insensitive" } },
+          { city: { contains: filters.search, mode: "insensitive" } },
+          { country: { contains: filters.search, mode: "insensitive" } },
+          { company: { contains: filters.search, mode: "insensitive" } },
           { skills: { has: filters.search } },
         ],
       }),
@@ -64,11 +133,69 @@ export class CandidateRepository {
     };
   }
 
+  async getStats(organisationId: string): Promise<CandidateStats> {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const [total, recentlyAdded, stageGroups, sourceGroups, recentCandidates, hiredCount] =
+      await Promise.all([
+        prisma.candidate.count({ where: { organisationId } }),
+        prisma.candidate.count({
+          where: { organisationId, createdAt: { gte: thirtyDaysAgo } },
+        }),
+        prisma.candidate.groupBy({
+          by: ["currentStage"],
+          where: { organisationId },
+          _count: { id: true },
+        }),
+        prisma.candidate.groupBy({
+          by: ["source"],
+          where: { organisationId, source: { not: null } },
+          _count: { id: true },
+        }),
+        prisma.candidate.findMany({
+          where: { organisationId },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          include: {
+            _count: { select: { applications: true, documents: true } },
+          },
+        }),
+        prisma.candidate.count({
+          where: { organisationId, currentStage: "HIRED" },
+        }),
+      ]);
+
+    const byStage = CANDIDATE_STAGES.reduce(
+      (acc, stage) => {
+        acc[stage] = 0;
+        return acc;
+      },
+      {} as Record<CandidateStage, number>
+    );
+
+    for (const group of stageGroups) {
+      byStage[group.currentStage] = group._count.id;
+    }
+
+    return {
+      total,
+      recentlyAdded,
+      byStage,
+      bySource: sourceGroups
+        .filter((g) => g.source)
+        .map((g) => ({ source: g.source as string, count: g._count.id })),
+      recentCandidates,
+      hiredCount,
+    };
+  }
+
   async findById(id: string, organisationId: string) {
     const candidate = await prisma.candidate.findFirst({
       where: { id, organisationId },
       include: {
         documents: { orderBy: { uploadedAt: "desc" } },
+        createdBy: { select: { id: true, firstName: true, lastName: true } },
         applications: {
           include: {
             job: { select: { id: true, title: true, status: true } },
@@ -92,37 +219,107 @@ export class CandidateRepository {
     return candidate;
   }
 
-  async create(organisationId: string, data: CreateCandidateInput) {
+  async create(
+    organisationId: string,
+    data: CandidateCreateInput,
+    createdById?: string
+  ) {
+    const normalizedEmail = data.email.toLowerCase();
+
+    const existing = await prisma.candidate.findFirst({
+      where: { organisationId, email: normalizedEmail },
+    });
+
+    if (existing) {
+      throw new AppError(
+        "A candidate with this email already exists in your organisation.",
+        409
+      );
+    }
+
     return prisma.candidate.create({
-      data: {
-        ...data,
-        organisationId,
-      },
+      data: toCandidateData({ ...data, email: normalizedEmail }, organisationId, createdById),
     });
   }
 
   async update(
     id: string,
     organisationId: string,
-    data: Prisma.CandidateUpdateInput
+    data: Partial<CandidateCreateInput>
   ) {
-    await this.findById(id, organisationId);
+    if (data.email) {
+      const normalizedEmail = data.email.toLowerCase();
+      const duplicate = await prisma.candidate.findFirst({
+        where: {
+          organisationId,
+          email: normalizedEmail,
+          NOT: { id },
+        },
+      });
+      if (duplicate) {
+        throw new AppError(
+          "A candidate with this email already exists in your organisation.",
+          409
+        );
+      }
+      data.email = normalizedEmail;
+    }
 
-    return prisma.candidate.update({
-      where: { id },
-      data,
+    const result = await prisma.candidate.updateMany({
+      where: { id, organisationId },
+      data: toCandidateUpdateData(data),
+    });
+
+    if (result.count === 0) {
+      throw new AppError("Candidate not found", 404);
+    }
+
+    return prisma.candidate.findFirstOrThrow({
+      where: { id, organisationId },
+    });
+  }
+
+  async updateStage(
+    id: string,
+    organisationId: string,
+    currentStage: CandidateStage
+  ) {
+    const result = await prisma.candidate.updateMany({
+      where: { id, organisationId },
+      data: { currentStage },
+    });
+
+    if (result.count === 0) {
+      throw new AppError("Candidate not found", 404);
+    }
+
+    return prisma.candidate.findFirstOrThrow({
+      where: { id, organisationId },
     });
   }
 
   async delete(id: string, organisationId: string) {
-    await this.findById(id, organisationId);
+    const candidate = await prisma.candidate.findFirst({
+      where: { id, organisationId },
+      include: { documents: true },
+    });
+
+    if (!candidate) {
+      throw new AppError("Candidate not found", 404);
+    }
+
+    for (const doc of candidate.documents) {
+      await deleteFile(doc.storageKey).catch(() => undefined);
+    }
+
     await prisma.candidate.delete({ where: { id } });
   }
 
   async uploadCV(
     candidateId: string,
     organisationId: string,
-    file: { buffer: Buffer; name: string; type: string; size: number }
+    file: { buffer: Buffer; name: string; type: string; size: number },
+    parseWithAi = false
   ) {
     await this.findById(candidateId, organisationId);
 
@@ -136,130 +333,77 @@ export class CandidateRepository {
       throw new AppError(validation.error ?? "Invalid file", 400);
     }
 
-    const parsed = await parseDocument(file.buffer, file.type);
     const upload = await uploadFile(
       file.buffer,
       file.name,
       file.type,
-      "cvs"
+      `cvs/${organisationId}/${candidateId}`
     );
 
-    const [document, candidate] = await prisma.$transaction([
-      prisma.document.create({
-        data: {
-          candidateId,
-          type: "CV",
-          fileName: upload.fileName,
-          fileSize: upload.fileSize,
-          mimeType: upload.mimeType,
-          storageKey: upload.key,
-          storageUrl: upload.url,
-          extractedText: parsed.rawText,
-          parsedData: parsed as unknown as Prisma.InputJsonValue,
-        },
-      }),
-      prisma.candidate.update({
-        where: { id: candidateId },
-        data: {
-          firstName: parsed.firstName ?? undefined,
-          lastName: parsed.lastName ?? undefined,
-          email: parsed.email,
-          phone: parsed.phone,
-          address: parsed.address,
-          city: parsed.city,
-          country: parsed.country,
-          linkedIn: parsed.linkedIn,
-          summary: parsed.summary,
-          skills: parsed.skills,
-          languages: parsed.languages,
-          certifications: parsed.certifications,
-          licences: parsed.licences,
-          awards: parsed.awards,
-          memberships: parsed.memberships,
-          employmentHistory: parsed.employmentHistory as Prisma.InputJsonValue,
-          education: parsed.education as Prisma.InputJsonValue,
-          projects: parsed.projects as Prisma.InputJsonValue,
-          references: parsed.references as Prisma.InputJsonValue,
-        },
-      }),
-    ]);
+    if (parseWithAi) {
+      const parsed = await parseDocument(file.buffer, file.type);
+      const [document, candidate] = await prisma.$transaction([
+        prisma.document.create({
+          data: {
+            candidateId,
+            type: "CV",
+            fileName: upload.fileName,
+            fileSize: upload.fileSize,
+            mimeType: upload.mimeType,
+            storageKey: upload.key,
+            storageUrl: upload.url,
+            extractedText: parsed.rawText,
+            parsedData: parsed as unknown as Prisma.InputJsonValue,
+          },
+        }),
+        prisma.candidate.update({
+          where: { id: candidateId },
+          data: {
+            firstName: parsed.firstName ?? undefined,
+            lastName: parsed.lastName ?? undefined,
+            email: parsed.email,
+            phone: parsed.phone,
+            summary: parsed.summary,
+            skills: parsed.skills.length ? parsed.skills : undefined,
+          },
+        }),
+      ]);
+      return { document, candidate };
+    }
 
-    return { document, candidate };
+    const document = await prisma.document.create({
+      data: {
+        candidateId,
+        type: "CV",
+        fileName: upload.fileName,
+        fileSize: upload.fileSize,
+        mimeType: upload.mimeType,
+        storageKey: upload.key,
+        storageUrl: upload.url,
+      },
+    });
+
+    return { document };
   }
 
   async createWithCV(
     organisationId: string,
-    data: CreateCandidateInput,
-    file?: { buffer: Buffer; name: string; type: string; size: number }
+    data: CandidateCreateInput,
+    file?: { buffer: Buffer; name: string; type: string; size: number },
+    createdById?: string,
+    parseWithAi = true
   ) {
+    const candidate = await this.create(organisationId, data, createdById);
+
     if (file) {
-      const validation = validateFile({
-        size: file.size,
-        type: file.type,
-        name: file.name,
-      });
-
-      if (!validation.valid) {
-        throw new AppError(validation.error ?? "Invalid file", 400);
-      }
-
-      const parsed = await parseDocument(file.buffer, file.type);
-      const upload = await uploadFile(
-        file.buffer,
-        file.name,
-        file.type,
-        "cvs"
-      );
-
-      return prisma.candidate.create({
-        data: {
-          firstName: data.firstName || parsed.firstName || "Unknown",
-          lastName: data.lastName || parsed.lastName || "Candidate",
-          email: data.email ?? parsed.email,
-          phone: data.phone ?? parsed.phone,
-          address: parsed.address,
-          city: parsed.city,
-          country: parsed.country,
-          linkedIn: parsed.linkedIn,
-          summary: parsed.summary,
-          skills: parsed.skills,
-          languages: parsed.languages,
-          certifications: parsed.certifications,
-          licences: parsed.licences,
-          awards: parsed.awards,
-          memberships: parsed.memberships,
-          employmentHistory: parsed.employmentHistory as Prisma.InputJsonValue,
-          education: parsed.education as Prisma.InputJsonValue,
-          projects: parsed.projects as Prisma.InputJsonValue,
-          references: parsed.references as Prisma.InputJsonValue,
-          source: data.source,
-          tags: data.tags ?? [],
-          organisationId,
-          documents: {
-            create: {
-              type: "CV",
-              fileName: upload.fileName,
-              fileSize: upload.fileSize,
-              mimeType: upload.mimeType,
-              storageKey: upload.key,
-              storageUrl: upload.url,
-              extractedText: parsed.rawText,
-              parsedData: parsed as unknown as Prisma.InputJsonValue,
-            },
-          },
-        },
-        include: { documents: true },
-      });
+      await this.uploadCV(candidate.id, organisationId, file, parseWithAi);
+      return this.findById(candidate.id, organisationId);
     }
 
-    return this.create(organisationId, data);
+    return candidate;
   }
 
-  async search(
-    organisationId: string,
-    query: string,
-    jobId?: string
-  ) {
+  async search(organisationId: string, query: string, jobId?: string) {
     const where: Prisma.CandidateWhereInput = { organisationId };
 
     if (jobId) {
@@ -358,3 +502,5 @@ export class CandidateRepository {
 }
 
 export const candidateRepository = new CandidateRepository();
+
+export type { CandidateListFilters };

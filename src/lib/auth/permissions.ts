@@ -65,7 +65,7 @@ export const PERMISSIONS = {
 export type Permission = keyof typeof PERMISSIONS;
 
 export function hasPermission(role: UserRole, permission: Permission): boolean {
-  return PERMISSIONS[permission].includes(role);
+  return (PERMISSIONS[permission] as readonly UserRole[]).includes(role);
 }
 
 export function hasMinimumRole(userRole: UserRole, requiredRole: UserRole): boolean {
