@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export function SkillsInput({
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter" || e.key === ",") {
+    if (e.key === "Enter") {
       e.preventDefault();
       addSkill(input);
     } else if (e.key === "Backspace" && !input && value.length > 0) {
@@ -52,19 +53,32 @@ export function SkillsInput({
     onChange(value.filter((s) => s !== skill));
   }
 
+  const canAdd = input.trim().length > 0 && !disabled;
+
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={handleKeyDown}
-        onBlur={() => addSkill(input)}
-        placeholder="Type a skill and press Enter"
-        disabled={disabled}
-        className={cn(error && "border-destructive")}
-      />
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Type a skill and press Enter"
+          disabled={disabled}
+          className={cn(error && "border-destructive")}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!canAdd}
+          onClick={() => addSkill(input)}
+          aria-label="Add skill"
+        >
+          <Plus className="h-4 w-4" />
+          Add
+        </Button>
+      </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">

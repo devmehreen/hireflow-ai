@@ -51,3 +51,34 @@ export async function updateCandidate(
 
   await parseResponse(res);
 }
+
+export class CvAnalyseError extends Error {
+  constructor(
+    message: string,
+    public code?: string
+  ) {
+    super(message);
+    this.name = "CvAnalyseError";
+  }
+}
+
+export async function analyseCvFile(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch("/api/candidates/analyse-cv", {
+    method: "POST",
+    body: formData,
+  });
+
+  const body = await res.json().catch(() => ({}));
+
+  if (!body.success) {
+    throw new CvAnalyseError(
+      body.error?.message ?? "AI analysis failed. Please try again.",
+      body.error?.code
+    );
+  }
+
+  return body.data as import("@/lib/validations/cv-analysis").CvAnalysisResult;
+}

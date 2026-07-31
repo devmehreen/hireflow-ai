@@ -1,5 +1,5 @@
-import pdfParse from "pdf-parse";
 import mammoth from "mammoth";
+import { extractDocumentText } from "@/lib/documents/extract-text";
 
 export interface ParsedCV {
   rawText: string;
@@ -60,21 +60,7 @@ export async function parseDocument(
   buffer: Buffer,
   mimeType: string
 ): Promise<ParsedCV> {
-  let rawText = "";
-
-  if (mimeType === "application/pdf") {
-    const pdfData = await pdfParse(buffer);
-    rawText = pdfData.text;
-  } else if (
-    mimeType.includes("wordprocessingml") ||
-    mimeType === "application/msword"
-  ) {
-    const result = await mammoth.extractRawText({ buffer });
-    rawText = result.value;
-  } else {
-    throw new Error(`Unsupported file type: ${mimeType}`);
-  }
-
+  const rawText = await extractDocumentText(buffer, mimeType);
   return extractStructuredData(rawText);
 }
 

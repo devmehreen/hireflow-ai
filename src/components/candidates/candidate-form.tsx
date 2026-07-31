@@ -5,6 +5,10 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Upload } from "lucide-react";
 import { SkillsInput } from "@/components/candidates/skills-input";
+import {
+  AiFilledFieldHint,
+  CandidateCvAiPanel,
+} from "@/components/candidates/candidate-cv-ai-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +35,7 @@ interface CandidateFormProps {
   onSubmit: (data: CandidateCreateInput, cvFile?: File) => Promise<void>;
   submitLabel?: string;
   showCvUpload?: boolean;
+  enableAiCvAnalysis?: boolean;
 }
 
 export function CandidateForm({
@@ -38,9 +43,11 @@ export function CandidateForm({
   onSubmit,
   submitLabel = "Save candidate",
   showCvUpload = true,
+  enableAiCvAnalysis = false,
 }: CandidateFormProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [cvFile, setCvFile] = useState<File | null>(null);
+  const [aiFilledFields, setAiFilledFields] = useState<string[]>([]);
   const submittingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -48,6 +55,8 @@ export function CandidateForm({
     register,
     handleSubmit,
     control,
+    setValue,
+    getValues,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<CandidateCreateInput>({
@@ -116,6 +125,18 @@ export function CandidateForm({
 
   const disabled = isSubmitting || submittingRef.current;
 
+  function handleAiApply(
+    values: Partial<CandidateCreateInput>,
+    meta: { filledCount: number; filledFields: string[] }
+  ) {
+    for (const [key, value] of Object.entries(values) as Array<
+      [keyof CandidateCreateInput, CandidateCreateInput[keyof CandidateCreateInput]]
+    >) {
+      setValue(key, value as never, { shouldDirty: true, shouldValidate: true });
+    }
+    setAiFilledFields((prev) => [...new Set([...prev, ...meta.filledFields])]);
+  }
+
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} noValidate className="space-y-6">
       {serverError && (
@@ -140,6 +161,7 @@ export function CandidateForm({
           {errors.fullName && (
             <p className="text-xs text-destructive">{errors.fullName.message}</p>
           )}
+          <AiFilledFieldHint field="fullName" filledFields={aiFilledFields} />
         </div>
 
         <div className="space-y-2">
@@ -155,6 +177,7 @@ export function CandidateForm({
           {errors.email && (
             <p className="text-xs text-destructive">{errors.email.message}</p>
           )}
+          <AiFilledFieldHint field="email" filledFields={aiFilledFields} />
         </div>
 
         <div className="space-y-2">
@@ -326,10 +349,22 @@ export function CandidateForm({
               type="file"
               className="hidden"
               accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              onChange={(e) => setCvFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                setCvFile(e.target.files?.[0] ?? null);
+                setAiFilledFields([]);
+              }}
               disabled={disabled}
             />
           </div>
+
+          {enableAiCvAnalysis && (
+            <CandidateCvAiPanel
+              cvFile={cvFile}
+              disabled={disabled}
+              getFormValues={getValues}
+              onApply={handleAiApply}
+            />
+          )}
         </div>
       )}
 

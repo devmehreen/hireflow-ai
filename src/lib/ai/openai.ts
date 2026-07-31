@@ -5,7 +5,7 @@ import type { Job } from "@prisma/client";
 
 let openaiClient: OpenAI | null = null;
 
-function getOpenAI(): OpenAI {
+export function getOpenAI(): OpenAI {
   if (!openaiClient) {
     openaiClient = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
@@ -335,7 +335,7 @@ Education: ${JSON.stringify(candidate.education)}
 `.trim();
 }
 
-async function trackApiUsage(
+export async function trackApiUsage(
   organisationId: string,
   endpoint: string,
   tokens: number

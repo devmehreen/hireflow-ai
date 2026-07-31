@@ -1,0 +1,28 @@
+JAMES CARTER
+james.carter@email.example.com | +44 7700 900456 | London, United Kingdom
+
+PROFESSIONAL SUMMARY
+Senior cloud engineer with 12 years of experience designing and operating AWS and Azure infrastructure for enterprise platforms.
+
+CURRENT ROLE
+Senior Cloud Engineer — FinTech Solutions Ltd (2020 – Present)
+
+SKILLS
+AWS, Azure, Kubernetes, Terraform, Docker, Python, Linux, CI/CD, Cloud Security
+
+CERTIFICATIONS
+AWS Solutions Architect Professional, Azure Administrator Associate
+
+LANGUAGES
+English
+
+EDUCATION
+BSc Computer Science — Imperial College London (2012)
+
+EMPLOYMENT HISTORY
+Senior Cloud Engineer — FinTech Solutions Ltd (2020 – Present)
+Cloud Engineer — Global Bank PLC (2014 – 2020)
+Junior Systems Administrator — TechStart Ltd (2012 – 2014)
+
+PROJECTS
+Multi-region AWS migration — Led migration of 40+ services to AWS with Terraform and Kubernetes.

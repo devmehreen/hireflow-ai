@@ -52,6 +52,7 @@ export default function NewCandidatePage() {
             <CandidateForm
               onSubmit={handleCreate}
               submitLabel="Create candidate"
+              enableAiCvAnalysis
             />
           </CardContent>
         </Card>
