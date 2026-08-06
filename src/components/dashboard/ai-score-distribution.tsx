@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { SampleDataBadge } from "@/components/dashboard/sample-data-badge";
 
 export interface ScoreBucket {
   range: string;
@@ -25,18 +26,11 @@ export interface ScoreBucket {
 }
 
 interface AIScoreDistributionProps {
-  data?: ScoreBucket[];
+  data: ScoreBucket[];
+  isSample?: boolean;
   title?: string;
   description?: string;
 }
-
-const DEFAULT_DATA: ScoreBucket[] = [
-  { range: "0-19", count: 8, min: 0 },
-  { range: "20-39", count: 15, min: 20 },
-  { range: "40-59", count: 32, min: 40 },
-  { range: "60-79", count: 54, min: 60 },
-  { range: "80-100", count: 41, min: 80 },
-];
 
 function getBarColor(min: number): string {
   if (min >= 80) return "hsl(var(--success))";
@@ -63,15 +57,21 @@ function CustomTooltip({
 }
 
 export function AIScoreDistribution({
-  data = DEFAULT_DATA,
+  data,
+  isSample = false,
   title = "AI Score Distribution",
-  description = "Candidate screening scores across all active applications",
+  description = "Candidate screening scores from completed AI job match analyses",
 }: AIScoreDistributionProps) {
   return (
     <Card className="surface-card">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1.5">
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+          {isSample && <SampleDataBadge />}
+        </div>
       </CardHeader>
       <CardContent>
         <div className="mb-4 flex flex-wrap gap-4 text-xs">

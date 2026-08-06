@@ -273,39 +273,6 @@ Respond ONLY with valid JSON:
   return JSON.parse(content);
 }
 
-export async function generateEmail(
-  type: string,
-  context: Record<string, string>,
-  organisationId: string
-): Promise<{ subject: string; body: string }> {
-  const response = await getOpenAI().chat.completions.create({
-    model: "gpt-4o-mini",
-    messages: [
-      {
-        role: "system",
-        content: `Generate professional recruitment emails. Respond ONLY with valid JSON: { "subject": string, "body": string }`,
-      },
-      {
-        role: "user",
-        content: `Email type: ${type}\nContext: ${JSON.stringify(context)}`,
-      },
-    ],
-    temperature: 0.4,
-    response_format: { type: "json_object" },
-  });
-
-  const content = response.choices[0]?.message?.content;
-  if (!content) throw new Error("No AI response received");
-
-  await trackApiUsage(
-    organisationId,
-    "email-generation",
-    response.usage?.total_tokens ?? 0
-  );
-
-  return JSON.parse(content);
-}
-
 function buildAnalysisPrompt(candidate: ParsedCV, job: Job): string {
   return `
 JOB DETAILS:

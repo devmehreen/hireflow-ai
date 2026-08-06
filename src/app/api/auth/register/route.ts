@@ -7,6 +7,8 @@ import {
   splitFullName,
 } from "@/lib/auth/name";
 import { signUpSchema } from "@/lib/validations";
+import { registerWithInviteSchema } from "@/lib/validations/members";
+import { registerWithInvitation } from "@/features/members/invitation-service";
 import { slugify } from "@/lib/utils";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -108,6 +110,34 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
+
+    if (body.inviteToken) {
+      const parsedInvite = registerWithInviteSchema.safeParse(body);
+
+      if (!parsedInvite.success) {
+        return NextResponse.json(
+          {
+            error: "Please check the form and try again.",
+            details: parsedInvite.error.flatten().fieldErrors,
+          },
+          { status: 400 }
+        );
+      }
+
+      const { user, organisationName } = await registerWithInvitation(
+        parsedInvite.data
+      );
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Account created. Welcome to ${organisationName}.`,
+          email: user.email,
+        },
+        { status: 201 }
+      );
+    }
+
     const parsed = signUpSchema.safeParse(body);
 
     if (!parsed.success) {

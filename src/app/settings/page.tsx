@@ -1,20 +1,20 @@
 "use client";
 
-import { useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
 import {
   Building2,
   Moon,
   ShieldCheck,
   Sun,
-  User,
 } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { ProfileSettingsForm } from "@/components/settings/profile-settings-form";
+import { OrganisationSettingsForm } from "@/components/settings/organisation-settings-form";
+import { usePermissions } from "@/hooks/use-permissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import {
   Tabs,
   TabsContent,
@@ -28,15 +28,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ROLE_LABELS } from "@/lib/auth/permissions";
-import { getInitials } from "@/lib/utils";
-import { toast } from "@/hooks/use-toast";
 
 export default function SettingsPage() {
-  const { data: session } = useSession();
   const { theme, setTheme } = useTheme();
-  const user = session?.user;
+  const { can } = usePermissions();
+  const canManageSettings = can("MANAGE_SETTINGS");
 
   return (
     <DashboardShell title="Settings">
@@ -51,105 +47,21 @@ export default function SettingsPage() {
         <Tabs defaultValue="profile">
           <TabsList className="w-full justify-start overflow-x-auto">
             <TabsTrigger value="profile">Profile</TabsTrigger>
-            <TabsTrigger value="organisation">Organisation</TabsTrigger>
-            <TabsTrigger value="security">Security</TabsTrigger>
+            {canManageSettings ? (
+              <TabsTrigger value="organisation">Organisation</TabsTrigger>
+            ) : null}
+            {canManageSettings ? (
+              <TabsTrigger value="security">Security</TabsTrigger>
+            ) : null}
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile" className="mt-6 space-y-6">
-            <Card className="surface-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <User className="h-5 w-5" />
-                  User profile
-                </CardTitle>
-                <CardDescription>Your personal account information</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {user && (
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-16 w-16 ring-2 ring-primary/20">
-                      <AvatarFallback className="bg-primary/10 text-lg font-bold text-primary">
-                        {getInitials(user.firstName, user.lastName)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-lg font-semibold">
-                        {user.firstName} {user.lastName}
-                      </p>
-                      <p className="text-sm text-muted-foreground">{user.email}</p>
-                      <Badge variant="secondary" className="mt-1">
-                        {ROLE_LABELS[user.role]}
-                      </Badge>
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">First name</Label>
-                    <Input id="firstName" defaultValue={user?.firstName} disabled />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Last name</Label>
-                    <Input id="lastName" defaultValue={user?.lastName} disabled />
-                  </div>
-                  <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input id="email" type="email" defaultValue={user?.email} disabled />
-                  </div>
-                </div>
-
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    toast({
-                      title: "Profile update",
-                      description: "Profile editing will be available in a future release.",
-                    })
-                  }
-                >
-                  Save changes
-                </Button>
-              </CardContent>
-            </Card>
+            <ProfileSettingsForm />
           </TabsContent>
 
           <TabsContent value="organisation" className="mt-6 space-y-6">
-            <Card className="surface-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5" />
-                  Organisation
-                </CardTitle>
-                <CardDescription>Company-wide settings and branding</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="orgName">Organisation name</Label>
-                  <Input
-                    id="orgName"
-                    defaultValue={user?.organisationName ?? ""}
-                    placeholder="Acme Corp"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="timezone">Timezone</Label>
-                  <Input id="timezone" defaultValue="Europe/London" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="website">Website</Label>
-                  <Input id="website" placeholder="https://company.com" />
-                </div>
-                <Button
-                  onClick={() =>
-                    toast({ title: "Settings saved", variant: "success" })
-                  }
-                >
-                  Save organisation settings
-                </Button>
-              </CardContent>
-            </Card>
+            <OrganisationSettingsForm />
           </TabsContent>
 
           <TabsContent value="security" className="mt-6 space-y-6">

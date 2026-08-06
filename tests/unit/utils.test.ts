@@ -52,7 +52,7 @@ describe("getScoreBadgeVariant", () => {
   });
 
   it("returns destructive for low scores", () => {
-    expect(getScoreBadgeVariant(45)).toBe("destructive");
+    expect(getScoreBadgeVariant(20)).toBe("destructive");
   });
 });
 

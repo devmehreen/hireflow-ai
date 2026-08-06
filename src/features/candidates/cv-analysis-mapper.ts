@@ -1,6 +1,7 @@
 import type { CvAnalysisResult } from "@/lib/validations/cv-analysis";
 import type { CandidateCreateInput } from "@/lib/validations";
 import { CANDIDATE_SOURCES } from "@/features/candidates/types";
+import { resolveYearsOfExperience } from "@/features/candidates/years-of-experience";
 
 const FORM_FIELD_LABELS: Record<string, string> = {
   fullName: "Full name",
@@ -83,9 +84,24 @@ export function mapCvAnalysisToFormFields(
   if (data.location?.trim()) mapped.location = data.location.trim();
   if (data.currentJobTitle?.trim()) mapped.currentJobTitle = data.currentJobTitle.trim();
   if (data.company?.trim()) mapped.company = data.company.trim();
-  if (data.appliedRole?.trim()) mapped.appliedRole = data.appliedRole.trim();
   if (data.employmentType?.trim()) mapped.employmentType = data.employmentType.trim();
-  if (data.yearsOfExperience != null) mapped.yearsOfExperience = data.yearsOfExperience;
+
+  const resolvedYears =
+    data.yearsExperienceSource && data.yearsExperienceSource !== "unknown"
+      ? {
+          yearsExperience:
+            data.yearsExperience ?? data.yearsOfExperience ?? null,
+        }
+      : resolveYearsOfExperience({
+          employmentHistory: data.employmentHistory,
+          professionalSummary: data.professionalSummary,
+          cvText: data.professionalSummary,
+        });
+
+  if (resolvedYears.yearsExperience != null) {
+    mapped.yearsOfExperience = resolvedYears.yearsExperience;
+  }
+
   if (data.professionalSummary?.trim()) mapped.summary = data.professionalSummary.trim();
 
   if (data.skills.length > 0) {
@@ -100,7 +116,8 @@ export function mapCvAnalysisToFormFields(
   }
 
   const notes = buildSupplementaryNotes(data);
-  if (notes) mapped.recruiterNotes = notes;
+  const noteSections = [data.yearsExperienceConflictWarning, notes].filter(Boolean);
+  if (noteSections.length > 0) mapped.recruiterNotes = noteSections.join("\n\n");
 
   return mapped;
 }
@@ -146,10 +163,22 @@ export function mergeCvAnalysisIntoForm(
       continue;
     }
 
+    if (key === "yearsOfExperience" && typeof extractedValue === "number") {
+      if (mode === "empty-only" && !isFieldEmpty(currentValue)) continue;
+      values.yearsOfExperience = extractedValue;
+      filledFields.push("yearsOfExperience");
+      continue;
+    }
+
     if (mode === "empty-only" && !isFieldEmpty(currentValue)) continue;
 
     (values as Record<string, unknown>)[key as string] = extractedValue;
     filledFields.push(key as string);
+  }
+
+  if (mode === "replace" && !filledFields.includes("yearsOfExperience")) {
+    values.yearsOfExperience = undefined;
+    filledFields.push("yearsOfExperience");
   }
 
   return { values, filledFields };

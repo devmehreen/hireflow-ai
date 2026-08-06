@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiPermission } from "@/lib/api/auth";
-import { handleApiError } from "@/lib/api/errors";
+import { AppError, handleApiError } from "@/lib/api/errors";
 import { jobUpdateSchema } from "@/lib/validations";
 import { jobRepository } from "@/features/jobs/repositories/job-repository";
 
@@ -63,6 +63,9 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (!(error instanceof AppError)) {
+      console.error("[api/jobs/[id]] DELETE error:", error);
+    }
     return handleApiError(error);
   }
 }

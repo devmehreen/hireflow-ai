@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
 import { slugify } from "@/lib/utils";
-import type { JobInput } from "@/lib/validations";
+import type { JobInput, JobUpdateInput } from "@/lib/validations";
 import type { JobStatus, Prisma } from "@prisma/client";
 
 export interface JobListFilters {
@@ -122,29 +122,33 @@ export class JobRepository {
   async update(
     id: string,
     organisationId: string,
-    data: Partial<JobInput> & { status?: JobStatus }
+    data: JobUpdateInput
   ) {
     await this.findById(id, organisationId);
 
+    const cleanedEntries = Object.entries(data).filter(
+      ([, value]) => value !== undefined
+    );
+    const cleaned = Object.fromEntries(cleanedEntries) as JobUpdateInput;
+
+    const { closingDate, ...rest } = cleaned;
     const updateData: Prisma.JobUpdateInput = {
-      ...data,
-      closingDate:
-        data.closingDate === undefined
-          ? undefined
-          : data.closingDate
-            ? new Date(data.closingDate)
-            : null,
+      ...rest,
     };
 
-    if (data.title) {
-      updateData.slug = await generateUniqueJobSlug(organisationId, data.title);
+    if (closingDate !== undefined) {
+      updateData.closingDate = closingDate ? new Date(closingDate) : null;
     }
 
-    if (data.status === "ARCHIVED") {
+    if (cleaned.title) {
+      updateData.slug = await generateUniqueJobSlug(organisationId, cleaned.title);
+    }
+
+    if (cleaned.status === "ARCHIVED") {
       updateData.archivedAt = new Date();
     }
 
-    if (data.status === "OPEN") {
+    if (cleaned.status === "OPEN") {
       updateData.publishedAt = new Date();
     }
 

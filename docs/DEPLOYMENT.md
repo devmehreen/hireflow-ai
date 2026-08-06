@@ -6,7 +6,8 @@
 - [ ] Configure production PostgreSQL (managed service recommended)
 - [ ] Configure Redis (ElastiCache, Upstash, or similar)
 - [ ] Set up AWS S3 bucket with `STORAGE_MODE=s3`
-- [ ] Configure OpenAI API key with usage limits
+- [ ] Configure Google Gemini API key with usage limits
+- [ ] Configure OpenAI API key (optional — legacy AI paths)
 - [ ] Configure Resend for transactional email
 - [ ] Enable HTTPS (via reverse proxy or platform)
 - [ ] Set `NODE_ENV=production`
@@ -22,7 +23,8 @@
 ```bash
 # Set environment variables
 export NEXTAUTH_SECRET="your-production-secret"
-export OPENAI_API_KEY="sk-..."
+export GEMINI_API_KEY="your-gemini-api-key"
+export OPENAI_API_KEY="sk-..."  # Optional — legacy paths only
 
 # Build and start all services
 docker compose up -d --build
@@ -134,7 +136,8 @@ Add a health check at `/api/health` that verifies:
 | PostgreSQL | Read replicas for analytics queries |
 | Redis | Redis Cluster for high availability |
 | S3 | Auto-scales |
-| OpenAI | Rate limits per org via `ApiUsage` tracking |
+| Gemini API | Primary AI — rate limits per org via `ApiUsage` tracking |
+| OpenAI | Legacy paths — rate limits per org via `ApiUsage` tracking |
 
 ---
 

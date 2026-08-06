@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -15,6 +15,11 @@ import {
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  InterviewDetailsDialog,
+  InterviewEventButton,
+} from "@/components/calendar/interview-details-dialog";
+import { PermissionGate } from "@/components/auth/permission-gate";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,11 +40,28 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { z } from "zod";
+import { useSession } from "next-auth/react";
 import { interviewSchema, type InterviewInput } from "@/lib/validations";
 import { apiFetch, buildQuery } from "@/lib/api/client";
 import { formatDate } from "@/lib/utils";
-import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import {
+  interviewScheduleSummaryQueryKey,
+  interviewsListQueryKey,
+} from "@/lib/interviews/query-keys";
+import { useScheduleInterview } from "@/features/interviews/use-schedule-interview";
+import { usePermissions } from "@/hooks/use-permissions";
+import {
+  getCalendarDayKeys,
+  getLocalDateKey,
+  isCurrentMonthDay,
+  isScheduledOnLocalDay,
+} from "@/features/interviews/interview-scheduling";
+import { INTERVIEW_TYPE_LABELS } from "@/features/interviews/interview-display";
+import type {
+  CalendarInterviewSummary,
+  InterviewDialogMode,
+} from "@/features/interviews/types";
 
 const calendarInterviewSchema = interviewSchema.extend({
   scheduledAt: z.string().min(1, "Scheduled date is required"),
@@ -47,18 +69,13 @@ const calendarInterviewSchema = interviewSchema.extend({
 
 type CalendarInterviewInput = z.infer<typeof calendarInterviewSchema>;
 
-interface Interview {
-  id: string;
-  title: string;
-  type: string;
-  status: string;
-  scheduledAt: string;
-  duration: number;
-  location: string | null;
-  meetingUrl: string | null;
-  application: {
-    candidate: { firstName: string; lastName: string };
-    job: { title: string };
+interface ScheduleSummary {
+  timezone: string;
+  interviewsToday: number;
+  upcomingInterviews: CalendarInterviewSummary[];
+  calendarRange: {
+    from: string;
+    to: string;
   };
 }
 
@@ -72,22 +89,56 @@ const TYPE_ICONS: Record<string, typeof Video> = {
   VIDEO: Video,
   IN_PERSON: MapPin,
   PHONE: Clock,
+  PANEL: Video,
+  TECHNICAL: Video,
+  BEHAVIOURAL: Clock,
 };
 
 export default function CalendarPage() {
-  const queryClient = useQueryClient();
+  const { data: session } = useSession();
+  const { can } = usePermissions();
+  const canScheduleInterviews = can("SCHEDULE_INTERVIEWS");
+  const userId = session?.user?.id;
+  const organisationId = session?.user?.organisationId;
   const [showForm, setShowForm] = useState(false);
+  const [selectedInterviewId, setSelectedInterviewId] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<InterviewDialogMode>("view");
 
   const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 2, 0).toISOString();
 
-  const { data: interviewsData, isLoading } = useQuery({
-    queryKey: ["interviews"],
+  useEffect(() => {
+    if (!canScheduleInterviews && showForm) {
+      setShowForm(false);
+    }
+  }, [canScheduleInterviews, showForm]);
+
+  const { data: scheduleSummary, isLoading: summaryLoading } = useQuery({
+    queryKey: interviewScheduleSummaryQueryKey(userId, organisationId),
+    queryFn: () => apiFetch<ScheduleSummary>("/api/interviews/schedule-summary"),
+    enabled: Boolean(userId && organisationId),
+  });
+
+  const timezone = scheduleSummary?.timezone ?? "UTC";
+  const calendarRange = scheduleSummary?.calendarRange;
+
+  const { data: interviewsData, isLoading: interviewsLoading } = useQuery({
+    queryKey: interviewsListQueryKey(
+      calendarRange?.from,
+      calendarRange?.to,
+      userId,
+      organisationId
+    ),
     queryFn: () =>
-      apiFetch<{ interviews: Interview[] }>(
-        `/api/interviews${buildQuery({ from: monthStart, to: monthEnd, limit: 50 })}`
+      apiFetch<{ interviews: CalendarInterviewSummary[] }>(
+        `/api/interviews${buildQuery({
+          from: calendarRange!.from,
+          to: calendarRange!.to,
+          activeOnly: true,
+          limit: 50,
+        })}`
       ),
+    enabled: Boolean(calendarRange),
   });
 
   const { data: appsData } = useQuery({
@@ -96,7 +147,16 @@ export default function CalendarPage() {
       apiFetch<{ applications: ApplicationOption[] }>(
         "/api/applications?limit=50&status=ACTIVE"
       ),
-    enabled: showForm,
+    enabled: showForm && canScheduleInterviews,
+  });
+
+  const { data: assigneesData } = useQuery({
+    queryKey: ["member-assignees"],
+    queryFn: () =>
+      apiFetch<{
+        members: Array<{ id: string; firstName: string; lastName: string; role: string }>;
+      }>("/api/members/assignees"),
+    enabled: showForm && canScheduleInterviews,
   });
 
   const {
@@ -117,53 +177,65 @@ export default function CalendarPage() {
       location: "",
       meetingUrl: "",
       notes: "",
+      assigneeId: "",
     },
   });
 
-  const scheduleMutation = useMutation({
-    mutationFn: (data: CalendarInterviewInput) => {
-      const payload: InterviewInput = {
-        ...data,
-        scheduledAt: new Date(data.scheduledAt).toISOString(),
-      };
-      return apiFetch("/api/interviews", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-    },
-    onSuccess: () => {
-      toast({ title: "Interview scheduled", variant: "success" });
-      reset();
+  const {
+    submitSchedule,
+    openScheduleForm,
+    closeScheduleForm,
+    isSubmitting,
+  } = useScheduleInterview(reset, {
+    timezone,
+    userId,
+    organisationId,
+    onScheduled: () => setShowForm(false),
+  });
+
+  function toggleScheduleForm() {
+    if (showForm) {
+      closeScheduleForm();
       setShowForm(false);
-      queryClient.invalidateQueries({ queryKey: ["interviews"] });
-    },
-    onError: (err: Error) => {
-      toast({ title: "Failed to schedule", description: err.message, variant: "destructive" });
-    },
-  });
+      return;
+    }
 
-  const interviews = interviewsData?.interviews ?? [];
-  const upcoming = interviews.filter(
-    (i) => new Date(i.scheduledAt) >= now && !["CANCELLED", "COMPLETED"].includes(i.status)
+    openScheduleForm();
+    setShowForm(true);
+  }
+
+  const submitScheduleRef = useRef(submitSchedule);
+  submitScheduleRef.current = submitSchedule;
+
+  const submitScheduleForm = useMemo(
+    () =>
+      handleSubmit((data) => {
+        submitScheduleRef.current(data);
+      }),
+    [handleSubmit]
   );
 
-  const calendarDays = Array.from({ length: 35 }, (_, i) => {
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const day = new Date(start);
-    day.setDate(i - start.getDay() + 1);
-    return day;
-  });
+  const interviews = interviewsData?.interviews ?? [];
+  const upcoming = scheduleSummary?.upcomingInterviews ?? [];
+  const calendarDayKeys = getCalendarDayKeys(now, timezone);
+  const todayKey = getLocalDateKey(now, timezone);
 
-  function getInterviewsForDay(date: Date) {
-    return interviews.filter((i) => {
-      const d = new Date(i.scheduledAt);
-      return (
-        d.getDate() === date.getDate() &&
-        d.getMonth() === date.getMonth() &&
-        d.getFullYear() === date.getFullYear()
-      );
-    });
+  function getInterviewsForDay(dateKey: string) {
+    return interviews.filter((interview) =>
+      isScheduledOnLocalDay(interview.scheduledAt, dateKey, timezone)
+    );
   }
+
+  function openInterview(
+    interviewId: string,
+    mode: InterviewDialogMode = "view"
+  ) {
+    setSelectedInterviewId(interviewId);
+    setDialogMode(mode);
+    setDialogOpen(true);
+  }
+
+  const isLoading = summaryLoading || interviewsLoading;
 
   if (isLoading) {
     return (
@@ -180,24 +252,31 @@ export default function CalendarPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Interview Calendar</h1>
             <p className="mt-1 text-muted-foreground">
-              Schedule and manage upcoming interviews
+              {canScheduleInterviews
+                ? "Schedule and manage upcoming interviews"
+                : "View upcoming interviews"}
             </p>
           </div>
-          <Button onClick={() => setShowForm(!showForm)}>
-            <Plus />
-            Schedule interview
-          </Button>
+          <PermissionGate permission="SCHEDULE_INTERVIEWS">
+            <Button onClick={toggleScheduleForm}>
+              <Plus />
+              Schedule interview
+            </Button>
+          </PermissionGate>
         </div>
 
-        {showForm && (
+        {canScheduleInterviews && showForm && (
           <Card className="surface-card">
             <CardHeader>
               <CardTitle>Schedule new interview</CardTitle>
             </CardHeader>
             <CardContent>
               <form
-                onSubmit={handleSubmit((data) => scheduleMutation.mutate(data))}
-                className="grid gap-4 sm:grid-cols-2"
+                onSubmit={submitScheduleForm}
+                className={cn(
+                  "grid gap-4 sm:grid-cols-2",
+                  isSubmitting && "pointer-events-none opacity-80"
+                )}
               >
                 <div className="space-y-2 sm:col-span-2">
                   <Label>Application *</Label>
@@ -231,12 +310,11 @@ export default function CalendarPage() {
                   >
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="PHONE">Phone</SelectItem>
-                      <SelectItem value="VIDEO">Video</SelectItem>
-                      <SelectItem value="IN_PERSON">In person</SelectItem>
-                      <SelectItem value="PANEL">Panel</SelectItem>
-                      <SelectItem value="TECHNICAL">Technical</SelectItem>
-                      <SelectItem value="BEHAVIOURAL">Behavioural</SelectItem>
+                      {Object.entries(INTERVIEW_TYPE_LABELS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -272,16 +350,45 @@ export default function CalendarPage() {
                 </div>
 
                 <div className="space-y-2 sm:col-span-2">
+                  <Label>Assign to team member</Label>
+                  <Select
+                    value={watch("assigneeId") || "none"}
+                    onValueChange={(value) =>
+                      setValue("assigneeId", value === "none" ? "" : value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select interviewer or recruiter" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No assignee</SelectItem>
+                      {(assigneesData?.members ?? []).map((member) => (
+                        <SelectItem key={member.id} value={member.id}>
+                          {member.firstName} {member.lastName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="notes">Notes</Label>
                   <Textarea id="notes" rows={2} {...register("notes")} />
                 </div>
 
                 <div className="flex gap-2 sm:col-span-2">
-                  <Button type="submit" disabled={scheduleMutation.isPending}>
-                    {scheduleMutation.isPending && <Loader2 className="animate-spin" />}
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="animate-spin" />}
                     Schedule
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      closeScheduleForm();
+                      setShowForm(false);
+                    }}
+                  >
                     Cancel
                   </Button>
                 </div>
@@ -294,7 +401,11 @@ export default function CalendarPage() {
           <Card className="surface-card lg:col-span-2">
             <CardHeader>
               <CardTitle>
-                {now.toLocaleString("en-GB", { month: "long", year: "numeric" })}
+                {now.toLocaleString("en-GB", {
+                  month: "long",
+                  year: "numeric",
+                  timeZone: timezone,
+                })}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -302,11 +413,10 @@ export default function CalendarPage() {
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
                   <div key={d} className="py-2 font-medium text-muted-foreground">{d}</div>
                 ))}
-                {calendarDays.map((day, i) => {
-                  const dayInterviews = getInterviewsForDay(day);
-                  const isCurrentMonth = day.getMonth() === now.getMonth();
-                  const isToday =
-                    day.toDateString() === now.toDateString();
+                {calendarDayKeys.map((dateKey, i) => {
+                  const dayInterviews = getInterviewsForDay(dateKey);
+                  const isCurrentMonth = isCurrentMonthDay(dateKey, now, timezone);
+                  const isToday = dateKey === todayKey;
 
                   return (
                     <div
@@ -318,20 +428,23 @@ export default function CalendarPage() {
                       )}
                     >
                       <span className={cn("text-xs font-medium", isToday && "text-primary")}>
-                        {day.getDate()}
+                        {Number(dateKey.split("-")[2])}
                       </span>
                       {dayInterviews.slice(0, 2).map((iv) => (
-                        <div
+                        <InterviewEventButton
                           key={iv.id}
-                          className="mt-0.5 truncate rounded bg-primary/10 px-1 text-[10px] text-primary"
-                        >
-                          {iv.application.candidate.firstName}
-                        </div>
+                          label={iv.application.candidate.firstName}
+                          onClick={() => openInterview(iv.id)}
+                        />
                       ))}
                       {dayInterviews.length > 2 && (
-                        <p className="text-[10px] text-muted-foreground">
+                        <button
+                          type="button"
+                          className="mt-0.5 w-full text-left text-[10px] text-muted-foreground hover:text-foreground"
+                          onClick={() => openInterview(dayInterviews[2]!.id)}
+                        >
                           +{dayInterviews.length - 2} more
-                        </p>
+                        </button>
                       )}
                     </div>
                   );
@@ -358,34 +471,40 @@ export default function CalendarPage() {
                   {upcoming.slice(0, 8).map((interview) => {
                     const Icon = TYPE_ICONS[interview.type] ?? Clock;
                     return (
-                      <div
+                      <button
                         key={interview.id}
-                        className="rounded-lg border border-border/60 p-3"
+                        type="button"
+                        onClick={() => openInterview(interview.id)}
+                        className="w-full rounded-lg border border-border/60 p-3 text-left transition hover:border-primary/40 hover:bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <div className="flex items-start gap-2">
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                             <Icon className="h-4 w-4 text-primary" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium">{interview.title}</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm font-medium">
                               {interview.application.candidate.firstName}{" "}
                               {interview.application.candidate.lastName}
                             </p>
+                            <p className="text-xs text-muted-foreground">
+                              {interview.application.job.title}
+                            </p>
                             <p className="mt-1 text-xs text-muted-foreground">
+                              {INTERVIEW_TYPE_LABELS[interview.type] ?? interview.type}
+                              {" · "}
                               {formatDate(interview.scheduledAt, {
                                 weekday: "short",
                                 hour: "2-digit",
                                 minute: "2-digit",
-                              })}{" "}
-                              · {interview.duration}min
+                                timeZone: timezone,
+                              })}
                             </p>
                             <Badge variant="outline" className="mt-1.5 text-[10px]">
                               {interview.status}
                             </Badge>
                           </div>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -394,6 +513,14 @@ export default function CalendarPage() {
           </Card>
         </div>
       </div>
+
+      <InterviewDetailsDialog
+        interviewId={selectedInterviewId}
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        timezone={timezone}
+        initialMode={dialogMode}
+      />
     </DashboardShell>
   );
 }

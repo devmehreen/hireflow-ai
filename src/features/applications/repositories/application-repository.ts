@@ -7,6 +7,8 @@ import type {
   PipelineStage,
   Prisma,
 } from "@prisma/client";
+import { assertJobLinkable } from "@/features/applications/linkable-job";
+import type { ApplicationCreateInput } from "@/lib/validations";
 
 export interface ApplicationListFilters {
   jobId?: string;
@@ -15,6 +17,10 @@ export interface ApplicationListFilters {
   page?: number;
   limit?: number;
 }
+
+export type ApplicationListItem = Awaited<
+  ReturnType<ApplicationRepository["list"]>
+>["applications"][number];
 
 export class ApplicationRepository {
   async list(organisationId: string, filters: ApplicationListFilters = {}) {
@@ -29,12 +35,14 @@ export class ApplicationRepository {
       ...(filters.status && { status: filters.status }),
     };
 
-    const [applications, total] = await Promise.all([
+    const [rawApplications, total] = await Promise.all([
       prisma.application.findMany({
         where,
         skip,
         take: limit,
-        orderBy: [{ aiScore: "desc" }, { appliedAt: "desc" }],
+        orderBy: filters.jobId
+          ? [{ appliedAt: "desc" }]
+          : [{ aiScore: "desc" }, { appliedAt: "desc" }],
         include: {
           candidate: {
             select: {
@@ -43,6 +51,8 @@ export class ApplicationRepository {
               lastName: true,
               email: true,
               skills: true,
+              currentJobTitle: true,
+              source: true,
             },
           },
           job: {
@@ -52,6 +62,48 @@ export class ApplicationRepository {
       }),
       prisma.application.count({ where }),
     ]);
+
+    let applications: Array<
+      (typeof rawApplications)[number] & { jobMatchScore?: number | null }
+    > = rawApplications;
+
+    if (filters.jobId && rawApplications.length > 0) {
+      const candidateIds = rawApplications.map(
+        (application) => application.candidateId
+      );
+      const jobMatchAnalyses = await prisma.candidateJobMatchAnalysis.findMany({
+        where: {
+          organisationId,
+          jobId: filters.jobId,
+          candidateId: { in: candidateIds },
+        },
+        select: {
+          candidateId: true,
+          matchScore: true,
+        },
+      });
+
+      const scoreByCandidateId = new Map(
+        jobMatchAnalyses.map((analysis) => [
+          analysis.candidateId,
+          analysis.matchScore,
+        ])
+      );
+
+      applications = rawApplications
+        .map((application) => ({
+          ...application,
+          jobMatchScore: scoreByCandidateId.get(application.candidateId) ?? null,
+        }))
+        .sort((left, right) => {
+          const leftScore = left.jobMatchScore ?? -1;
+          const rightScore = right.jobMatchScore ?? -1;
+          if (leftScore !== rightScore) {
+            return rightScore - leftScore;
+          }
+          return right.appliedAt.getTime() - left.appliedAt.getTime();
+        });
+    }
 
     return {
       applications,
@@ -80,6 +132,95 @@ export class ApplicationRepository {
     }
 
     return application;
+  }
+
+  async create(
+    organisationId: string,
+    data: ApplicationCreateInput,
+    changedBy?: string
+  ) {
+    const [candidate, job] = await Promise.all([
+      prisma.candidate.findFirst({
+        where: { id: data.candidateId, organisationId },
+      }),
+      prisma.job.findFirst({
+        where: { id: data.jobId, organisationId },
+      }),
+    ]);
+
+    if (!candidate) {
+      throw new AppError("Candidate not found", 404);
+    }
+
+    if (!job) {
+      throw new AppError("Job not found", 404);
+    }
+
+    assertJobLinkable(job.status);
+
+    const existing = await prisma.application.findUnique({
+      where: {
+        candidateId_jobId: {
+          candidateId: data.candidateId,
+          jobId: data.jobId,
+        },
+      },
+    });
+
+    if (existing) {
+      throw new AppError("This candidate has already applied to this job", 409);
+    }
+
+    const stage = data.stage ?? "APPLIED";
+
+    return prisma.$transaction(async (tx) => {
+      if (data.source) {
+        await tx.candidate.update({
+          where: { id: data.candidateId },
+          data: { source: data.source },
+        });
+      }
+
+      const application = await tx.application.create({
+        data: {
+          candidateId: data.candidateId,
+          jobId: data.jobId,
+          organisationId,
+          stage,
+        },
+        include: {
+          candidate: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              currentJobTitle: true,
+              source: true,
+            },
+          },
+          job: {
+            select: { id: true, title: true, status: true },
+          },
+        },
+      });
+
+      await tx.stageHistory.create({
+        data: {
+          applicationId: application.id,
+          fromStage: null,
+          toStage: stage,
+          changedBy,
+        },
+      });
+
+      return application;
+    });
+  }
+
+  async delete(id: string, organisationId: string) {
+    await this.findById(id, organisationId);
+    await prisma.application.delete({ where: { id } });
   }
 
   async moveStage(
@@ -118,7 +259,7 @@ export class ApplicationRepository {
           candidate: {
             select: { id: true, firstName: true, lastName: true },
           },
-          job: { select: { id: true, title: true } },
+          job: { select: { id: true, title: true, createdById: true } },
         },
       }),
       prisma.stageHistory.create({

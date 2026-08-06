@@ -5,13 +5,13 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   BarChart3,
+  Bot,
   Brain,
   Calendar,
   FileSearch,
   GitBranch,
   MessageSquare,
   Search,
-  Star,
   Workflow,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -26,22 +26,28 @@ const fadeUp = {
 
 const features = [
   {
+    icon: Bot,
+    title: "AI Recruitment Assistant",
+    description:
+      "Ask hiring questions in natural language, compare candidates, generate recruiter emails, and get AI-powered recruitment support.",
+  },
+  {
+    icon: FileSearch,
+    title: "CV Parsing",
+    description:
+      "Extract structured candidate profiles from PDF and Word documents automatically.",
+  },
+  {
     icon: Brain,
     title: "AI Candidate Matching",
     description:
       "Score and rank applicants against role requirements with explainable AI analysis.",
   },
   {
-    icon: FileSearch,
-    title: "CV Parsing",
-    description:
-      "Extract structured profiles from PDF and Word documents automatically.",
-  },
-  {
     icon: Calendar,
     title: "Interview Scheduling",
     description:
-      "Schedule interviews, assign panel members, and track upcoming conversations.",
+      "Schedule interviews, assign team members, and manage upcoming interviews.",
   },
   {
     icon: BarChart3,
@@ -51,27 +57,21 @@ const features = [
   },
   {
     icon: MessageSquare,
-    title: "Collaboration",
+    title: "Team Collaboration",
     description:
-      "Shared notes, scorecards, and team visibility across the hiring process.",
-  },
-  {
-    icon: Star,
-    title: "Candidate Ranking",
-    description:
-      "Compare applicants side-by-side with AI-assisted scoring per role.",
+      "Share candidate notes, @mentions, and interview feedback across your team.",
   },
   {
     icon: Search,
-    title: "Smart Search",
+    title: "Natural Language Search",
     description:
-      "Find candidates using natural language queries across your talent pool.",
+      "Find candidates across your talent pool using natural language queries.",
   },
   {
     icon: GitBranch,
     title: "Hiring Pipeline",
     description:
-      "Kanban board with configurable stages from application through to offer.",
+      "Manage candidates through hiring stages from application to offer.",
   },
 ];
 
@@ -172,8 +172,8 @@ export default function LandingPage() {
               className="mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground"
             >
               HireFlow helps recruiters manage candidates, analyse CVs with AI,
-              search talent using natural language, and streamline the hiring
-              process from application to offer.
+              search talent using natural language, collaborate with hiring teams,
+              and streamline every stage of recruitment from application to offer.
             </motion.p>
 
             <motion.div
@@ -197,8 +197,9 @@ export default function LandingPage() {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="mt-6 text-sm text-muted-foreground"
             >
-              Built with Next.js, TypeScript, PostgreSQL, and OpenAI — designed
-              to showcase frontend, backend, and AI integration skills.
+              Built with Next.js, TypeScript, PostgreSQL and the Google Gemini
+              API — designed to showcase full-stack engineering, AI integration
+              and modern recruitment workflows.
             </motion.p>
           </motion.div>
 

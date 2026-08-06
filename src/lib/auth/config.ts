@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/db/prisma";
 import { verifyPassword } from "@/lib/auth/password";
 import { verifyMFAToken } from "@/lib/auth/mfa";
+import { applySessionUpdateToToken } from "@/lib/auth/session-update";
 import type { UserRole } from "@prisma/client";
 
 declare module "next-auth" {
@@ -129,7 +130,7 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
@@ -140,6 +141,11 @@ export const authOptions: NextAuthOptions = {
         token.mfaEnabled = user.mfaEnabled;
         token.mfaVerified = true;
       }
+
+      if (trigger === "update" && session) {
+        applySessionUpdateToToken(token, session);
+      }
+
       return token;
     },
     async session({ session, token }) {

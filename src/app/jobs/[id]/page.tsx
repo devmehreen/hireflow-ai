@@ -12,8 +12,13 @@ import {
   MapPin,
   Users,
 } from "lucide-react";
+import { PublishJobDialog } from "@/components/jobs/publish-job-dialog";
+import { PermissionGate } from "@/components/auth/permission-gate";
+import {
+  JobApplicantsSection,
+  type JobApplicant,
+} from "@/components/jobs/job-applicants-section";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
-import { ScoreBadge } from "@/components/shared/score-badge";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -27,6 +32,12 @@ import {
 } from "@/components/ui/card";
 import { apiFetch, buildQuery } from "@/lib/api/client";
 import { formatCurrency, formatDate, pipelineStageLabel } from "@/lib/utils";
+import {
+  formatExpectedHireDate,
+  getCalendarDaysUntilDeadline,
+  getHiringDeadlineStatus,
+  getHiringDeadlineStatusLabel,
+} from "@/features/jobs/hiring-deadline";
 import { toast } from "@/hooks/use-toast";
 
 interface JobDetail {
@@ -43,22 +54,12 @@ interface JobDetail {
   salaryCurrency: string;
   requiredSkills: string[];
   benefits: string[];
+  closingDate: string | null;
   createdAt: string;
   _count: { applications: number };
 }
 
-interface Application {
-  id: string;
-  stage: string;
-  aiScore: number | null;
-  appliedAt: string;
-  candidate: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string | null;
-  };
-}
+interface Application extends JobApplicant {}
 
 export default function JobDetailPage({
   params,
@@ -91,6 +92,8 @@ export default function JobDetailPage({
     onSuccess: () => {
       toast({ title: "Job archived", variant: "success" });
       queryClient.invalidateQueries({ queryKey: ["job", id] });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
     },
   });
 
@@ -107,6 +110,33 @@ export default function JobDetailPage({
 
   const job = jobData?.job;
   const applications = appsData?.applications ?? [];
+  const deadlineStatus =
+    job?.closingDate && job.status === "OPEN"
+      ? getHiringDeadlineStatus(
+          getCalendarDaysUntilDeadline(job.closingDate),
+          job.status
+        )
+      : null;
+  const deadlineBadgeVariant: Record<
+    NonNullable<typeof deadlineStatus>,
+    "success" | "warning" | "destructive" | "secondary"
+  > = {
+    on_track: "success",
+    due_soon: "warning",
+    due_today: "warning",
+    overdue: "destructive",
+  };
+
+  const STATUS_VARIANT: Record<
+    string,
+    "default" | "secondary" | "success" | "warning" | "destructive" | "outline"
+  > = {
+    OPEN: "success",
+    DRAFT: "secondary",
+    PAUSED: "warning",
+    CLOSED: "outline",
+    ARCHIVED: "destructive",
+  };
 
   if (jobLoading) {
     return (
@@ -136,7 +166,7 @@ export default function JobDetailPage({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">{job.title}</h1>
-              <Badge variant={job.status === "OPEN" ? "success" : "secondary"}>
+              <Badge variant={STATUS_VARIANT[job.status] ?? "secondary"}>
                 {pipelineStageLabel(job.status)}
               </Badge>
             </div>
@@ -153,34 +183,43 @@ export default function JobDetailPage({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link href={`/jobs/new`}>
-                <Edit className="h-4 w-4" />
-                Edit
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => duplicateMutation.mutate()}
-              disabled={duplicateMutation.isPending}
-            >
-              {duplicateMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )}
-              Duplicate
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => archiveMutation.mutate()}
-              disabled={archiveMutation.isPending || job.status === "ARCHIVED"}
-            >
-              <Archive className="h-4 w-4" />
-              Archive
-            </Button>
+            <PermissionGate permission="MANAGE_JOBS">
+              {job.status === "DRAFT" && <PublishJobDialog jobId={id} />}
+            </PermissionGate>
+            <PermissionGate permission="EDIT_JOBS">
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/jobs/${id}/edit`}>
+                  <Edit className="h-4 w-4" />
+                  Edit
+                </Link>
+              </Button>
+            </PermissionGate>
+            <PermissionGate permission="MANAGE_JOBS">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => duplicateMutation.mutate()}
+                disabled={duplicateMutation.isPending}
+              >
+                {duplicateMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                Duplicate
+              </Button>
+            </PermissionGate>
+            <PermissionGate permission="ARCHIVE_JOBS">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => archiveMutation.mutate()}
+                disabled={archiveMutation.isPending || job.status === "ARCHIVED"}
+              >
+                <Archive className="h-4 w-4" />
+                Archive
+              </Button>
+            </PermissionGate>
           </div>
         </div>
 
@@ -197,48 +236,12 @@ export default function JobDetailPage({
               </CardContent>
             </Card>
 
-            <Card className="surface-card">
-              <CardHeader>
-                <CardTitle>Applicants</CardTitle>
-                <CardDescription>
-                  {job._count.applications} total application{job._count.applications !== 1 ? "s" : ""}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {appsLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                  </div>
-                ) : applications.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    No applicants yet
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {applications.map((app) => (
-                      <Link
-                        key={app.id}
-                        href={`/candidates/${app.candidate.id}`}
-                        className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 p-4 transition-colors hover:bg-muted/40"
-                      >
-                        <div>
-                          <p className="font-medium">
-                            {app.candidate.firstName} {app.candidate.lastName}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {app.candidate.email ?? "No email"} · Applied {formatDate(app.appliedAt)}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline">{pipelineStageLabel(app.stage)}</Badge>
-                          {app.aiScore != null && <ScoreBadge score={app.aiScore} showLabel={false} />}
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <JobApplicantsSection
+              jobId={id}
+              jobTitle={job.title}
+              applications={applications}
+              isLoading={appsLoading}
+            />
           </div>
 
           <div className="space-y-6">
@@ -257,6 +260,23 @@ export default function JobDetailPage({
                     </p>
                   </div>
                 )}
+                <div>
+                  <p className="text-muted-foreground">Expected hire date</p>
+                  {job.closingDate ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <p className="font-medium">
+                        {formatExpectedHireDate(job.closingDate)}
+                      </p>
+                      {deadlineStatus ? (
+                        <Badge variant={deadlineBadgeVariant[deadlineStatus]}>
+                          {getHiringDeadlineStatusLabel(deadlineStatus)}
+                        </Badge>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="font-medium text-muted-foreground">Not set</p>
+                  )}
+                </div>
                 <div>
                   <p className="text-muted-foreground">Created</p>
                   <p className="font-medium">{formatDate(job.createdAt)}</p>

@@ -59,17 +59,10 @@ export function truncate(text: string, length: number): string {
   return `${text.slice(0, length)}...`;
 }
 
-export function getScoreColor(score: number): string {
-  if (score >= 80) return "text-success";
-  if (score >= 60) return "text-warning";
-  return "text-destructive";
-}
-
-export function getScoreBadgeVariant(score: number): "success" | "warning" | "destructive" {
-  if (score >= 80) return "success";
-  if (score >= 60) return "warning";
-  return "destructive";
-}
+export {
+  getScoreBadgeVariant,
+  getScoreTextClass as getScoreColor,
+} from "@/lib/score-colours";
 
 export function pipelineStageLabel(stage: string): string {
   return stage

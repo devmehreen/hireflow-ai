@@ -27,6 +27,12 @@ export const cvAnalysisProjectSchema = z.object({
   technologies: z.array(z.string()).optional().default([]),
 });
 
+export const yearsExperienceSourceSchema = z.enum([
+  "explicit_statement",
+  "employment_dates",
+  "unknown",
+]);
+
 export const cvAnalysisResultSchema = z.object({
   fullName: nullableString,
   email: z.union([z.string().email(), z.null()]),
@@ -38,6 +44,10 @@ export const cvAnalysisResultSchema = z.object({
   employmentType: nullableString,
   salaryExpectation: nullableString,
   yearsOfExperience: z.number().int().min(0).max(60).nullable(),
+  yearsExperience: z.number().int().min(0).max(60).nullable().optional(),
+  yearsExperienceSource: yearsExperienceSourceSchema.optional(),
+  yearsExperienceEvidence: nullableString.optional(),
+  yearsExperienceConflictWarning: nullableString.optional(),
   source: nullableString,
   skills: z.array(z.string()).default([]),
   professionalSummary: nullableString,

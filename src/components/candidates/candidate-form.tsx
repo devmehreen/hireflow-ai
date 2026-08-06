@@ -9,6 +9,7 @@ import {
   AiFilledFieldHint,
   CandidateCvAiPanel,
 } from "@/components/candidates/candidate-cv-ai-panel";
+import { JobSelector } from "@/components/jobs/job-selector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +37,9 @@ interface CandidateFormProps {
   submitLabel?: string;
   showCvUpload?: boolean;
   enableAiCvAnalysis?: boolean;
+  showJobSelector?: boolean;
+  showStageField?: boolean;
+  preferredJobId?: string | null;
 }
 
 export function CandidateForm({
@@ -44,6 +48,9 @@ export function CandidateForm({
   submitLabel = "Save candidate",
   showCvUpload = true,
   enableAiCvAnalysis = false,
+  showJobSelector = false,
+  showStageField = false,
+  preferredJobId,
 }: CandidateFormProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [cvFile, setCvFile] = useState<File | null>(null);
@@ -64,7 +71,6 @@ export function CandidateForm({
     defaultValues: {
       fullName: "",
       email: "",
-      appliedRole: "",
       currentStage: "APPLIED",
       phone: "",
       location: "",
@@ -191,44 +197,48 @@ export function CandidateForm({
           />
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="appliedRole">Applied role *</Label>
-          <Input
-            id="appliedRole"
-            disabled={disabled}
-            className={cn(errors.appliedRole && "border-destructive")}
-            {...register("appliedRole")}
-          />
-          {errors.appliedRole && (
-            <p className="text-xs text-destructive">{errors.appliedRole.message}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="currentStage">Current stage *</Label>
+        {showJobSelector ? (
           <Controller
-            name="currentStage"
+            name="jobId"
             control={control}
             render={({ field }) => (
-              <Select
-                value={field.value}
+              <JobSelector
+                value={field.value || undefined}
                 onValueChange={field.onChange}
                 disabled={disabled}
-              >
-                <SelectTrigger id="currentStage">
-                  <SelectValue placeholder="Select stage" />
-                </SelectTrigger>
-                <SelectContent>
-                  {CANDIDATE_STAGES.map((stage) => (
-                    <SelectItem key={stage} value={stage}>
-                      {pipelineStageLabel(stage)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                preferredJobId={preferredJobId}
+              />
             )}
           />
-        </div>
+        ) : null}
+
+        {showStageField ? (
+          <div className="space-y-2">
+            <Label htmlFor="currentStage">Current stage *</Label>
+            <Controller
+              name="currentStage"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={disabled}
+                >
+                  <SelectTrigger id="currentStage">
+                    <SelectValue placeholder="Select stage" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CANDIDATE_STAGES.map((stage) => (
+                      <SelectItem key={stage} value={stage}>
+                        {pipelineStageLabel(stage)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+        ) : null}
 
         <div className="space-y-2">
           <Label htmlFor="location">Location</Label>
@@ -352,6 +362,10 @@ export function CandidateForm({
               onChange={(e) => {
                 setCvFile(e.target.files?.[0] ?? null);
                 setAiFilledFields([]);
+                setValue("yearsOfExperience", undefined, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
               }}
               disabled={disabled}
             />

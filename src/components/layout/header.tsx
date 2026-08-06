@@ -4,7 +4,6 @@ import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
 import {
-  Bell,
   LogOut,
   Menu,
   Moon,
@@ -14,7 +13,6 @@ import {
   User,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -25,25 +23,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { ROLE_LABELS } from "@/lib/auth/permissions";
-import { cn, getInitials } from "@/lib/utils";
+import { NotificationBell } from "@/components/layout/notification-bell";
+import { RoleBadge } from "@/components/auth/role-badge";
+import { getInitials } from "@/lib/utils";
 
 interface HeaderProps {
   onMenuClick?: () => void;
   title?: string;
 }
 
-const MOCK_NOTIFICATIONS = [
-  { id: "1", title: "New application received", time: "5m ago", unread: true },
-  { id: "2", title: "Interview scheduled for tomorrow", time: "1h ago", unread: true },
-  { id: "3", title: "AI screening completed", time: "3h ago", unread: false },
-];
-
 export function Header({ onMenuClick, title }: HeaderProps) {
   const { data: session } = useSession();
   const { theme, setTheme } = useTheme();
   const user = session?.user;
-  const unreadCount = MOCK_NOTIFICATIONS.filter((n) => n.unread).length;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border/60 bg-card/95 px-4 backdrop-blur-sm sm:px-6">
@@ -73,41 +65,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative">
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald text-[10px] font-medium text-white">
-                  {unreadCount}
-                </span>
-              )}
-              <span className="sr-only">Notifications</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-80">
-            <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {MOCK_NOTIFICATIONS.map((notification) => (
-              <DropdownMenuItem
-                key={notification.id}
-                className="flex flex-col items-start gap-0.5 py-2.5"
-              >
-                <span
-                  className={cn(
-                    "text-sm",
-                    notification.unread && "font-medium"
-                  )}
-                >
-                  {notification.title}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {notification.time}
-                </span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {user && <NotificationBell />}
 
         <Button
           variant="ghost"
@@ -143,9 +101,7 @@ export function Header({ onMenuClick, title }: HeaderProps) {
                     {user.firstName} {user.lastName}
                   </p>
                   <p className="text-xs text-muted-foreground">{user.email}</p>
-                  <Badge variant="secondary" className="mt-1 w-fit text-[10px]">
-                    {ROLE_LABELS[user.role]}
-                  </Badge>
+                  <RoleBadge role={user.role} className="mt-1 w-fit text-[10px]" />
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />

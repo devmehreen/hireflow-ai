@@ -8,12 +8,13 @@ export async function GET() {
     const auth = await requireApiPermission("VIEW_ANALYTICS");
     if (auth.error) return auth.error;
 
-    const [stats, timeToHire] = await Promise.all([
+    const [stats, nextHiringDeadline, timeToHire] = await Promise.all([
       analyticsRepository.getDashboardStats(auth.session.user.organisationId),
+      analyticsRepository.getNextHiringDeadline(auth.session.user.organisationId),
       analyticsRepository.getTimeToHire(auth.session.user.organisationId),
     ]);
 
-    return NextResponse.json({ ...stats, timeToHire });
+    return NextResponse.json({ ...stats, nextHiringDeadline, timeToHire });
   } catch (error) {
     return handleApiError(error);
   }

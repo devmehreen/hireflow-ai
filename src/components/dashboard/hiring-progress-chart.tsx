@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { SampleDataBadge } from "@/components/dashboard/sample-data-badge";
 
 export interface HiringProgressPoint {
   month: string;
@@ -24,20 +25,11 @@ export interface HiringProgressPoint {
 }
 
 interface HiringProgressChartProps {
-  data?: HiringProgressPoint[];
+  data: HiringProgressPoint[];
+  isSample?: boolean;
   title?: string;
   description?: string;
 }
-
-const DEFAULT_DATA: HiringProgressPoint[] = [
-  { month: "Jan", hires: 4, target: 6 },
-  { month: "Feb", hires: 7, target: 6 },
-  { month: "Mar", hires: 5, target: 8 },
-  { month: "Apr", hires: 9, target: 8 },
-  { month: "May", hires: 11, target: 10 },
-  { month: "Jun", hires: 8, target: 10 },
-  { month: "Jul", hires: 12, target: 12 },
-];
 
 function CustomTooltip({
   active,
@@ -63,15 +55,21 @@ function CustomTooltip({
 }
 
 export function HiringProgressChart({
-  data = DEFAULT_DATA,
+  data,
+  isSample = false,
   title = "Hiring Progress",
   description = "Monthly hires vs recruitment targets",
 }: HiringProgressChartProps) {
   return (
     <Card className="surface-card">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1.5">
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+          {isSample && <SampleDataBadge />}
+        </div>
       </CardHeader>
       <CardContent>
         <div className="h-[300px] w-full">

@@ -76,7 +76,8 @@ Last updated: July 2026
 
 ## Phase 7: AI Analysis ✅ COMPLETE
 
-- [x] OpenAI integration
+- [x] Google Gemini API integration (CV analysis, job-match, assistant, comparisons)
+- [x] OpenAI integration (legacy paths)
 - [x] AI suitability scoring
 - [x] Strengths / weaknesses analysis
 - [x] Transferable skills identification

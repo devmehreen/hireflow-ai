@@ -1,5 +1,20 @@
 import { prisma } from "@/lib/db/prisma";
 import type { PipelineStage, Prisma } from "@prisma/client";
+import type { AIRecommendation } from "@/components/dashboard/ai-recommendations";
+import {
+  SAMPLE_AI_RECOMMENDATIONS,
+  SAMPLE_HIRING_PROGRESS,
+  SAMPLE_SCORE_DISTRIBUTION,
+} from "@/features/analytics/dashboard-sample-data";
+import {
+  buildHiringProgressFromHires,
+  buildScoreBucketsFromScores,
+  hasLiveHiringProgress,
+  hasLiveRecommendations,
+  hasLiveScoreDistribution,
+} from "@/features/analytics/dashboard-widgets";
+import { interviewRepository } from "@/features/interviews/repositories/interview-repository";
+import { buildNextHiringDeadlineSummary } from "@/features/jobs/hiring-deadline";
 
 export interface FunnelFilters {
   jobId?: string;
@@ -29,12 +44,14 @@ export class AnalyticsRepository {
       organisationId,
     };
 
+    const scheduleSummary =
+      await interviewRepository.getScheduleSummary(organisationId, { now });
+
     const [
       openJobs,
       totalCandidates,
       activeApplications,
       hiredThisMonth,
-      upcomingInterviews,
       avgAiScore,
       recentApplications,
       applicationsByStage,
@@ -51,13 +68,6 @@ export class AnalyticsRepository {
           organisationId,
           status: "HIRED",
           hiredAt: { gte: thirtyDaysAgo },
-        },
-      }),
-      prisma.interview.count({
-        where: {
-          application: { organisationId },
-          status: { in: ["SCHEDULED", "CONFIRMED"] },
-          scheduledAt: { gte: now },
         },
       }),
       prisma.application.aggregate({
@@ -94,7 +104,10 @@ export class AnalyticsRepository {
       totalCandidates,
       activeApplications,
       hiredThisMonth,
-      upcomingInterviews,
+      interviewsToday: scheduleSummary.interviewsToday,
+      upcomingInterviews: scheduleSummary.upcomingInterviews.length,
+      upcomingInterviewList: scheduleSummary.upcomingInterviews,
+      timezone: scheduleSummary.timezone,
       averageAiScore: Math.round(avgAiScore._avg.aiScore ?? 0),
       recentApplications,
       stageBreakdown,
@@ -222,6 +235,146 @@ export class AnalyticsRepository {
       medianDays,
       sampleSize: hiredApplications.length,
       byJob,
+    };
+  }
+
+  async getNextHiringDeadline(organisationId: string) {
+    const openJobs = await prisma.job.findMany({
+      where: {
+        organisationId,
+        status: "OPEN",
+        closingDate: { not: null },
+      },
+      select: {
+        id: true,
+        title: true,
+        closingDate: true,
+        status: true,
+      },
+      orderBy: { closingDate: "asc" },
+    });
+
+    return buildNextHiringDeadlineSummary(
+      openJobs.map((job) => ({
+        id: job.id,
+        title: job.title,
+        closingDate: job.closingDate!,
+        status: job.status,
+      }))
+    );
+  }
+
+  async getDashboardWidgets(organisationId: string) {
+    const [
+      candidateCount,
+      candidates,
+      hiredApplications,
+      jobMatchAnalyses,
+    ] = await Promise.all([
+      prisma.candidate.count({ where: { organisationId } }),
+      prisma.candidate.findMany({
+        where: { organisationId },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          appliedRole: true,
+          jobMatchAnalyses: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { matchScore: true, recommendation: true },
+          },
+          applications: {
+            where: { aiScore: { not: null } },
+            orderBy: { aiScore: "desc" },
+            take: 1,
+            select: { aiScore: true },
+          },
+        },
+      }),
+      prisma.application.findMany({
+        where: {
+          organisationId,
+          status: "HIRED",
+          hiredAt: { not: null },
+        },
+        select: { hiredAt: true },
+      }),
+      prisma.candidateJobMatchAnalysis.findMany({
+        where: { organisationId },
+        select: { candidateId: true, matchScore: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    const useLiveRecommendations = hasLiveRecommendations(candidateCount);
+    const useLiveHiringProgress = hasLiveHiringProgress(hiredApplications.length);
+
+    const latestMatchByCandidate = new Map<string, number>();
+    for (const analysis of jobMatchAnalyses) {
+      if (!latestMatchByCandidate.has(analysis.candidateId)) {
+        latestMatchByCandidate.set(analysis.candidateId, analysis.matchScore);
+      }
+    }
+
+    const useLiveScoreDistribution = hasLiveScoreDistribution(
+      latestMatchByCandidate.size
+    );
+
+    const liveRecommendations: AIRecommendation[] = candidates
+      .map((candidate) => {
+        const matchScore = candidate.jobMatchAnalyses[0]?.matchScore;
+        const applicationScore = candidate.applications[0]?.aiScore;
+        const score = Math.round(matchScore ?? applicationScore ?? 0);
+        const reason =
+          candidate.jobMatchAnalyses[0]?.recommendation ??
+          (applicationScore != null
+            ? "Ranked by AI screening score across active applications"
+            : "Awaiting AI job match analysis");
+
+        return {
+          id: candidate.id,
+          candidateName: `${candidate.firstName} ${candidate.lastName}`.trim(),
+          role: candidate.appliedRole ?? "Candidate",
+          score,
+          reason:
+            reason.length > 140 ? `${reason.slice(0, 137).trim()}…` : reason,
+          sortScore: matchScore ?? applicationScore ?? -1,
+        };
+      })
+      .sort((a, b) => b.sortScore - a.sortScore)
+      .slice(0, 3)
+      .map(({ sortScore: _sortScore, ...recommendation }) => recommendation);
+
+    const liveHiringProgress = buildHiringProgressFromHires(
+      hiredApplications
+        .map((application) => application.hiredAt)
+        .filter((date): date is Date => date != null)
+    );
+
+    const liveScoreDistribution = buildScoreBucketsFromScores([
+      ...latestMatchByCandidate.values(),
+    ]);
+
+    return {
+      recommendations: {
+        data: useLiveRecommendations
+          ? liveRecommendations
+          : SAMPLE_AI_RECOMMENDATIONS,
+        isSample: !useLiveRecommendations,
+      },
+      hiringProgress: {
+        data: useLiveHiringProgress
+          ? liveHiringProgress
+          : SAMPLE_HIRING_PROGRESS,
+        isSample: !useLiveHiringProgress,
+      },
+      scoreDistribution: {
+        data: useLiveScoreDistribution
+          ? liveScoreDistribution
+          : SAMPLE_SCORE_DISTRIBUTION,
+        isSample: !useLiveScoreDistribution,
+      },
     };
   }
 }

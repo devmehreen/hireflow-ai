@@ -16,7 +16,7 @@ HireFlow AI follows **Clean Architecture** principles with a **feature-based fol
 │         (Types, Validations, Permissions)        │
 ├─────────────────────────────────────────────────┤
 │                  Infrastructure                  │
-│    (Prisma, Redis, S3, OpenAI, NextAuth)        │
+│    (Prisma, Redis, S3, Gemini API, NextAuth)    │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -106,7 +106,26 @@ See `prisma/schema.prisma` for the complete schema.
 
 ## AI Integration
 
-### Candidate Analysis
+HireFlow’s flagship AI features — CV analysis, job-match scoring, the recruitment assistant, candidate comparison, interview question generation, and recruiter emails — are powered by the **Google Gemini API** via `src/lib/ai/gemini-shared.ts`.
+
+Legacy paths (application scoring, natural-language search, and calendar interview questions) still use OpenAI GPT-4o-mini in `src/lib/ai/openai.ts`.
+
+### Gemini-powered features
+
+| Feature | Module |
+|---------|--------|
+| CV analysis | `src/lib/ai/analyse-cv.ts` |
+| Job-match analysis | `src/lib/ai/analyse-job-match.ts` |
+| Recruitment assistant | `src/lib/ai/generate-recruitment-assistant-response.ts` |
+| Candidate comparison | `src/lib/ai/generate-candidate-comparison.ts` |
+| Job-match interview questions | `src/lib/ai/generate-job-match-interview-questions.ts` |
+| Recruiter emails | `src/lib/ai/generate-job-match-email.ts` |
+
+Set `GEMINI_API_KEY` in `.env.local` for development. Optional `GEMINI_CV_MODEL` overrides the default model.
+
+### Legacy OpenAI paths
+
+#### Candidate Analysis
 
 Located in `src/lib/ai/openai.ts`. The `analyzeCandidate()` function:
 
@@ -206,7 +225,8 @@ Rate limits apply per-user on API routes.
 
 | Variable | Description |
 |----------|-------------|
-| OPENAI_API_KEY | Required for AI features |
+| GEMINI_API_KEY | Required for CV analysis, job-match, assistant, comparisons, and recruiter emails |
+| OPENAI_API_KEY | Optional — legacy application scoring, search, and calendar interview questions |
 | REDIS_URL | Required for rate limiting/caching |
 | AWS_* | Required for S3 storage in production |
 | RESEND_API_KEY | Required for email sending |

@@ -30,7 +30,6 @@ import {
 import { candidateFullName, type CandidateStats } from "@/features/candidates/types";
 import type { ActivityItem } from "@/components/dashboard/recent-activity";
 import type { FunnelStage } from "@/components/dashboard/recruitment-funnel-chart";
-import type { ScoreBucket } from "@/components/dashboard/ai-score-distribution";
 import { formatRelativeTime } from "@/lib/utils";
 
 interface DashboardStats {
@@ -38,14 +37,19 @@ interface DashboardStats {
   totalCandidates: number;
   activeApplications: number;
   hiredThisMonth: number;
+  interviewsToday: number;
   upcomingInterviews: number;
+  timezone: string;
   averageAiScore: number;
   recentApplications: number;
   stageBreakdown: Record<string, number>;
-  timeToHire: {
-    averageDays: number;
-    medianDays: number;
-    sampleSize: number;
+  nextHiringDeadline: {
+    jobId: string | null;
+    jobTitle: string | null;
+    closingDate: string | null;
+    daysRemaining: number | null;
+    remainingLabel: string;
+    dueDateLabel: string | null;
   };
 }
 
@@ -56,6 +60,27 @@ interface ApplicationRow {
   candidate: { firstName: string; lastName: string };
   job: { title: string };
   appliedAt: string;
+}
+
+interface DashboardWidgets {
+  recommendations: {
+    data: Array<{
+      id: string;
+      candidateName: string;
+      role: string;
+      score: number;
+      reason: string;
+    }>;
+    isSample: boolean;
+  };
+  hiringProgress: {
+    data: Array<{ month: string; hires: number; target: number }>;
+    isSample: boolean;
+  };
+  scoreDistribution: {
+    data: Array<{ range: string; count: number; min: number }>;
+    isSample: boolean;
+  };
 }
 
 function buildCandidateFunnelData(
@@ -87,28 +112,6 @@ function buildSourceChartData(stats: CandidateStats | undefined) {
     value: Math.round((item.count / total) * 100),
     color: SOURCE_COLORS[index % SOURCE_COLORS.length],
   }));
-}
-
-function buildScoreBuckets(applications: ApplicationRow[]): ScoreBucket[] {
-  const buckets = [
-    { range: "0-19", count: 0, min: 0 },
-    { range: "20-39", count: 0, min: 20 },
-    { range: "40-59", count: 0, min: 40 },
-    { range: "60-79", count: 0, min: 60 },
-    { range: "80-100", count: 0, min: 80 },
-  ];
-
-  for (const app of applications) {
-    if (app.aiScore == null) continue;
-    const score = app.aiScore;
-    if (score < 20) buckets[0].count++;
-    else if (score < 40) buckets[1].count++;
-    else if (score < 60) buckets[2].count++;
-    else if (score < 80) buckets[3].count++;
-    else buckets[4].count++;
-  }
-
-  return buckets;
 }
 
 function buildActivities(
@@ -206,7 +209,12 @@ export default function DashboardPage() {
       ),
   });
 
-  if (statsLoading) {
+  const { data: widgets, isLoading: widgetsLoading } = useQuery({
+    queryKey: ["dashboard-widgets"],
+    queryFn: () => apiFetch<DashboardWidgets>("/api/analytics/widgets"),
+  });
+
+  if (statsLoading || widgetsLoading) {
     return (
       <DashboardShell title="Overview">
         <LoadingSkeleton />
@@ -217,7 +225,6 @@ export default function DashboardPage() {
   const applications = appsData?.applications ?? [];
   const funnelData = buildCandidateFunnelData(candidateStats?.byStage);
   const sourceData = buildSourceChartData(candidateStats);
-  const scoreData = buildScoreBuckets(applications);
   const activities = buildActivities(stats, candidateStats, applications);
   const offersPending = candidateStats?.byStage?.OFFER ?? stats?.stageBreakdown?.OFFER ?? 0;
 
@@ -247,7 +254,7 @@ export default function DashboardPage() {
           />
           <StatCard
             title="Interviews Today"
-            value={stats?.upcomingInterviews ?? 0}
+            value={stats?.interviewsToday ?? 0}
             icon={Calendar}
             index={2}
           />
@@ -259,8 +266,15 @@ export default function DashboardPage() {
             index={3}
           />
           <StatCard
-            title="Time to Hire"
-            value={`${stats?.timeToHire.averageDays ?? 0} days`}
+            title="Next Hiring Deadline"
+            value={stats?.nextHiringDeadline.remainingLabel ?? "No deadline set"}
+            subtitle={stats?.nextHiringDeadline.jobTitle ?? undefined}
+            description={stats?.nextHiringDeadline.dueDateLabel ?? undefined}
+            href={
+              stats?.nextHiringDeadline.jobId
+                ? `/jobs/${stats.nextHiringDeadline.jobId}`
+                : undefined
+            }
             icon={Clock}
             iconClassName="bg-emerald/10"
             index={4}
@@ -318,12 +332,21 @@ export default function DashboardPage() {
             description="Latest actions from your recruitment team"
             className="lg:col-span-2"
           />
-          <AIRecommendations />
+          <AIRecommendations
+            recommendations={widgets?.recommendations.data ?? []}
+            isSample={widgets?.recommendations.isSample ?? true}
+          />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <HiringProgressChart />
-          <AIScoreDistribution data={scoreData} />
+          <HiringProgressChart
+            data={widgets?.hiringProgress.data ?? []}
+            isSample={widgets?.hiringProgress.isSample ?? true}
+          />
+          <AIScoreDistribution
+            data={widgets?.scoreDistribution.data ?? []}
+            isSample={widgets?.scoreDistribution.isSample ?? true}
+          />
         </div>
       </div>
     </DashboardShell>

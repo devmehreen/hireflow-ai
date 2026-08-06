@@ -17,6 +17,7 @@ enum UserRole {
   RECRUITER
   HIRING_MANAGER
   INTERVIEWER
+  VIEWER
 }
 
 enum SubscriptionPlan {
@@ -119,6 +120,7 @@ enum NotificationChannel {
   MENTION
   ASSIGNMENT
   SYSTEM
+  TEAM_NOTE_ADDED
 }
 
 enum AuditAction {
@@ -170,6 +172,10 @@ model Organisation {
   apiUsage         ApiUsage[]
   notifications    Notification[]
   emailTemplates   EmailTemplate[]
+  jobMatchAnalyses CandidateJobMatchAnalysis[]
+  candidateProfileAnalyses CandidateProfileAnalysis[]
+  candidateComparisons CandidateComparison[]
+  invitations      Invitation[]
 
   @@index([slug])
 }
@@ -186,6 +192,7 @@ model User {
   avatar               String?
   phone                String?
   role                 UserRole  @default(RECRUITER)
+  department           String?
   isActive             Boolean   @default(true)
   mfaEnabled           Boolean   @default(false)
   mfaSecret            String?
@@ -206,12 +213,37 @@ model User {
   ratings              CandidateRating[]
   interviewsAssigned   Interview[]  @relation("InterviewAssignee")
   interviewsCreated    Interview[]  @relation("InterviewCreator")
+  candidateComparisons CandidateComparison[] @relation("ComparisonCreator")
   auditLogs            AuditLog[]
   notifications        Notification[]
   candidatesCreated    Candidate[]  @relation("CandidatesCreated")
+  invitationsSent      Invitation[] @relation("InvitationsSent")
 
   @@index([organisationId])
   @@index([email])
+}
+
+model Invitation {
+  id              String    @id @default(cuid())
+  email           String
+  role            UserRole  @default(RECRUITER)
+  department      String?
+  personalMessage String?   @db.Text
+  token           String    @unique
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  revokedAt       DateTime?
+  organisationId  String
+  invitedById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organisation    Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  invitedBy       User         @relation("InvitationsSent", fields: [invitedById], references: [id])
+
+  @@unique([organisationId, email])
+  @@index([token])
+  @@index([organisationId, acceptedAt, revokedAt])
 }
 
 model Account {
@@ -286,6 +318,8 @@ model Job {
   organisation          Organisation    @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   createdBy             User            @relation("JobCreator", fields: [createdById], references: [id])
   applications          Application[]
+  candidateComparisons  CandidateComparison[]
+  jobMatchAnalyses      CandidateJobMatchAnalysis[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -337,6 +371,8 @@ model Candidate {
   documents            Document[]
   notes                Note[]
   ratings              CandidateRating[]
+  jobMatchAnalyses     CandidateJobMatchAnalysis[]
+  profileAnalysis      CandidateProfileAnalysis?
 
   @@index([organisationId])
   @@index([organisationId, currentStage])
@@ -364,6 +400,65 @@ model Document {
   @@index([candidateId])
 }
 
+model CandidateProfileAnalysis {
+  id             String   @id @default(cuid())
+  candidateId    String   @unique
+  organisationId String
+  profileScore   Int
+  analysisJson   Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  candidate      Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId])
+}
+
+model CandidateJobMatchAnalysis {
+  id                    String   @id @default(cuid())
+  candidateId           String
+  organisationId        String
+  jobId                 String?
+  applicationId         String?
+  jobDescription        String   @db.Text
+  matchScore            Int
+  recommendation        String
+  analysisJson          Json
+  interviewQuestionsJson Json?
+  recruiterEmailsJson   Json?
+  createdAt             DateTime @default(now())
+
+  candidate       Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  organisation    Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  job             Job?         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  application     Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@unique([organisationId, candidateId, jobId])
+  @@index([candidateId, createdAt])
+  @@index([organisationId])
+  @@index([organisationId, jobId])
+  @@index([candidateId, jobId])
+}
+
+model CandidateComparison {
+  id               String   @id @default(cuid())
+  organisationId   String
+  jobId            String
+  candidateIdsKey  String
+  candidateIdsJson Json
+  comparisonJson   Json
+  createdById      String
+  createdAt        DateTime @default(now())
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  job          Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("ComparisonCreator", fields: [createdById], references: [id])
+
+  @@unique([organisationId, jobId, candidateIdsKey])
+  @@index([organisationId, jobId])
+}
+
 // ─── Applications & Pipeline ─────────────────────────────────────────────────
 
 model Application {
@@ -388,6 +483,7 @@ model Application {
   organisation    Organisation      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   interviews      Interview[]
   stageHistory    StageHistory[]
+  jobMatchAnalyses CandidateJobMatchAnalysis[]
 
   @@unique([candidateId, jobId])
   @@index([organisationId, stage])
@@ -428,6 +524,7 @@ model Interview {
   assigneeId      String?
   createdById     String
   reminderSent    Boolean         @default(false)
+  idempotencyKey  String?         @unique
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -486,11 +583,13 @@ model Notification {
   link           String?
   isRead         Boolean             @default(false)
   metadata       Json?
+  idempotencyKey String?
   createdAt      DateTime            @default(now())
 
   user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   organisation   Organisation        @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
+  @@unique([organisationId, userId, idempotencyKey])
   @@index([userId, isRead])
 }
 

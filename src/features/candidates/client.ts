@@ -19,7 +19,10 @@ async function parseResponse<T>(res: Response): Promise<T> {
 export async function createCandidate(
   data: CandidateCreateInput,
   cvFile?: File
-): Promise<{ candidate: { id: string } }> {
+): Promise<{
+  candidate: { id: string };
+  application?: { job: { id: string; title: string } } | null;
+}> {
   const res = await fetch("/api/candidates", {
     method: "POST",
     body: buildCandidateFormData(data, cvFile),
@@ -81,4 +84,120 @@ export async function analyseCvFile(file: File) {
   }
 
   return body.data as import("@/lib/validations/cv-analysis").CvAnalysisResult;
+}
+
+export class JobMatchAnalyseError extends Error {
+  constructor(
+    message: string,
+    public code?: string
+  ) {
+    super(message);
+    this.name = "JobMatchAnalyseError";
+  }
+}
+
+export type JobMatchAnalysisRecord = {
+  id: string;
+  jobDescription: string;
+  matchScore: number;
+  recommendation: import("@/lib/validations/job-match").JobMatchRecommendation;
+  analysis: import("@/lib/validations/job-match").JobMatchResult;
+  interviewQuestions: import("@/lib/validations/job-match").JobMatchInterviewQuestions | null;
+  createdAt: string;
+};
+
+async function parseJobMatchResponse(res: Response) {
+  const body = await res.json().catch(() => ({}));
+
+  if (!body.success) {
+    throw new JobMatchAnalyseError(
+      body.error?.message ?? "Job match analysis failed. Please try again.",
+      body.error?.code
+    );
+  }
+
+  return body.data as JobMatchAnalysisRecord | null;
+}
+
+export async function fetchLatestJobMatch(candidateId: string) {
+  const res = await fetch(`/api/candidates/${candidateId}/analyse-job-match`);
+  return parseJobMatchResponse(res);
+}
+
+export async function analyseJobMatch(candidateId: string, jobDescription: string) {
+  const res = await fetch(`/api/candidates/${candidateId}/analyse-job-match`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jobDescription }),
+  });
+
+  const data = await parseJobMatchResponse(res);
+  if (!data) {
+    throw new JobMatchAnalyseError("Job match analysis failed. Please try again.");
+  }
+  return data;
+}
+
+export async function fetchInterviewQuestions(
+  candidateId: string,
+  analysisId: string
+) {
+  const res = await fetch(
+    `/api/candidates/${candidateId}/analyse-job-match/interview-questions?analysisId=${encodeURIComponent(analysisId)}`
+  );
+  const body = await res.json().catch(() => ({}));
+  if (!body.success) {
+    throw new JobMatchAnalyseError(
+      body.error?.message ?? "Failed to load interview questions.",
+      body.error?.code
+    );
+  }
+  return body.data as import("@/lib/validations/job-match").JobMatchInterviewQuestions | null;
+}
+
+export async function generateInterviewQuestions(
+  candidateId: string,
+  analysisId: string,
+  regenerate = false
+) {
+  const res = await fetch(
+    `/api/candidates/${candidateId}/analyse-job-match/interview-questions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ analysisId, regenerate }),
+    }
+  );
+  const body = await res.json().catch(() => ({}));
+  if (!body.success) {
+    throw new JobMatchAnalyseError(
+      body.error?.message ?? "Failed to generate interview questions.",
+      body.error?.code
+    );
+  }
+  return body.data as import("@/lib/validations/job-match").JobMatchInterviewQuestions;
+}
+
+export async function generateRecruiterEmail(
+  candidateId: string,
+  analysisId: string,
+  template: import("@/lib/validations/job-match").RecruiterEmailTemplate,
+  regenerate = false
+) {
+  const res = await fetch(
+    `/api/candidates/${candidateId}/analyse-job-match/recruiter-email`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ analysisId, template, regenerate }),
+    }
+  );
+  const body = await res.json().catch(() => ({}));
+  if (!body.success) {
+    throw new JobMatchAnalyseError(
+      body.error?.message ?? "Failed to generate recruiter email.",
+      body.error?.code
+    );
+  }
+  return body.data as import("@/lib/validations/job-match").RecruiterEmail;
 }

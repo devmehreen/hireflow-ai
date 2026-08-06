@@ -24,8 +24,14 @@ export function handleApiError(error: unknown): NextResponse {
   }
 
   console.error("API error:", error);
+  const devMessage =
+    process.env.NODE_ENV === "development" && error instanceof Error
+      ? error.message
+      : undefined;
   return NextResponse.json(
-    { error: "Something went wrong. Please try again." },
+    {
+      error: devMessage ?? "Something went wrong. Please try again.",
+    },
     { status: 500 }
   );
 }

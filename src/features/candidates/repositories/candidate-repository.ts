@@ -6,8 +6,14 @@ import { parseDocument } from "@/lib/documents/parser";
 import { naturalLanguageSearch, compareCandidates } from "@/lib/ai/openai";
 import { uploadFile, validateFile, deleteFile } from "@/lib/storage/index";
 import type { CandidateCreateInput } from "@/lib/validations";
+import type { JobMatchResult } from "@/lib/validations/job-match";
 import type { CandidateListFilters, CandidateStats } from "@/features/candidates/types";
 import { CANDIDATE_STAGES } from "@/features/candidates/types";
+import {
+  buildCandidateListMatchSummary,
+  buildJobMatchAnalysisMap,
+} from "@/features/candidates/candidate-score-utils";
+import { findExactOpenJobForLegacyRole } from "@/features/candidates/legacy-role-linking";
 import type { Prisma } from "@prisma/client";
 
 function parseLocation(location?: string) {
@@ -34,7 +40,6 @@ function toCandidateData(
     city,
     country,
     currentJobTitle: input.currentJobTitle || undefined,
-    appliedRole: input.appliedRole,
     company: input.company || undefined,
     employmentType: input.employmentType || undefined,
     salaryExpectation: input.salaryExpectation || undefined,
@@ -67,7 +72,6 @@ function toCandidateUpdateData(
     data.country = country ?? null;
   }
   if (input.currentJobTitle !== undefined) data.currentJobTitle = input.currentJobTitle || null;
-  if (input.appliedRole !== undefined) data.appliedRole = input.appliedRole;
   if (input.company !== undefined) data.company = input.company || null;
   if (input.employmentType !== undefined) data.employmentType = input.employmentType || null;
   if (input.salaryExpectation !== undefined) data.salaryExpectation = input.salaryExpectation || null;
@@ -117,13 +121,50 @@ export class CandidateRepository {
         orderBy: { createdAt: "desc" },
         include: {
           _count: { select: { applications: true, documents: true } },
+          applications: {
+            select: {
+              id: true,
+              jobId: true,
+              stage: true,
+              job: { select: { title: true } },
+            },
+          },
         },
       }),
       prisma.candidate.count({ where }),
     ]);
 
+    const candidateIds = candidates.map((candidate) => candidate.id);
+    const jobMatchAnalyses =
+      candidateIds.length > 0
+        ? await prisma.candidateJobMatchAnalysis.findMany({
+            where: {
+              organisationId,
+              candidateId: { in: candidateIds },
+              jobId: { not: null },
+            },
+            select: {
+              candidateId: true,
+              jobId: true,
+              matchScore: true,
+              recommendation: true,
+            },
+          })
+        : [];
+
+    const jobMatchAnalysisMap = buildJobMatchAnalysisMap(jobMatchAnalyses);
+
+    const enrichedCandidates = candidates.map((candidate) => ({
+      ...candidate,
+      applicationMatchSummary: buildCandidateListMatchSummary(
+        candidate.applications,
+        jobMatchAnalysisMap,
+        candidate.id
+      ),
+    }));
+
     return {
-      candidates,
+      candidates: enrichedCandidates,
       pagination: {
         page,
         limit,
@@ -200,6 +241,7 @@ export class CandidateRepository {
           include: {
             job: { select: { id: true, title: true, status: true } },
           },
+          orderBy: { appliedAt: "desc" },
         },
         notes: {
           include: {
@@ -216,7 +258,50 @@ export class CandidateRepository {
       throw new AppError("Candidate not found", 404);
     }
 
-    return candidate;
+    const jobIds = candidate.applications.map((application) => application.jobId);
+    const jobMatchAnalyses =
+      jobIds.length > 0
+        ? await prisma.candidateJobMatchAnalysis.findMany({
+            where: {
+              organisationId,
+              candidateId: id,
+              jobId: { in: jobIds },
+            },
+            select: {
+              jobId: true,
+              matchScore: true,
+              recommendation: true,
+            },
+          })
+        : [];
+
+    const jobMatchAnalysisMap = buildJobMatchAnalysisMap(
+      jobMatchAnalyses.map((analysis) => ({
+        candidateId: id,
+        jobId: analysis.jobId,
+        matchScore: analysis.matchScore,
+        recommendation: analysis.recommendation,
+      }))
+    );
+
+    const legacyJobMatch =
+      candidate.applications.length === 0
+        ? await findExactOpenJobForLegacyRole(organisationId, candidate.appliedRole)
+        : null;
+
+    return {
+      ...candidate,
+      legacyJobMatch,
+      applications: candidate.applications.map((application) => {
+        const analysis = jobMatchAnalysisMap.get(`${id}:${application.jobId}`);
+
+        return {
+          ...application,
+          jobMatchScore: analysis?.matchScore ?? null,
+          jobMatchRecommendation: analysis?.recommendation ?? null,
+        };
+      }),
+    };
   }
 
   async create(
@@ -498,6 +583,169 @@ export class CandidateRepository {
       })),
       job: job ? { id: job.id, title: job.title } : null,
     };
+  }
+
+  async saveJobMatchAnalysis(
+    candidateId: string,
+    organisationId: string,
+    jobDescription: string,
+    analysis: JobMatchResult,
+    options?: {
+      jobId?: string;
+      applicationId?: string;
+    }
+  ) {
+    await this.findById(candidateId, organisationId);
+
+    if (options?.jobId) {
+      return this.saveJobMatchAnalysisForJob(
+        candidateId,
+        organisationId,
+        options.jobId,
+        options.applicationId ?? null,
+        jobDescription,
+        analysis
+      );
+    }
+
+    return prisma.candidateJobMatchAnalysis.create({
+      data: {
+        candidateId,
+        organisationId,
+        jobDescription,
+        matchScore: analysis.matchScore,
+        recommendation: analysis.recommendation,
+        analysisJson: analysis as unknown as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  async getJobMatchAnalysisForJob(
+    candidateId: string,
+    organisationId: string,
+    jobId: string
+  ) {
+    await this.findById(candidateId, organisationId);
+
+    return prisma.candidateJobMatchAnalysis.findFirst({
+      where: {
+        candidateId,
+        organisationId,
+        jobId,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async saveJobMatchAnalysisForJob(
+    candidateId: string,
+    organisationId: string,
+    jobId: string,
+    applicationId: string | null,
+    jobDescription: string,
+    analysis: JobMatchResult
+  ) {
+    await this.findById(candidateId, organisationId);
+
+    return prisma.candidateJobMatchAnalysis.upsert({
+      where: {
+        organisationId_candidateId_jobId: {
+          organisationId,
+          candidateId,
+          jobId,
+        },
+      },
+      create: {
+        candidateId,
+        organisationId,
+        jobId,
+        applicationId,
+        jobDescription,
+        matchScore: analysis.matchScore,
+        recommendation: analysis.recommendation,
+        analysisJson: analysis as unknown as Prisma.InputJsonValue,
+      },
+      update: {
+        applicationId: applicationId ?? undefined,
+        jobDescription,
+        matchScore: analysis.matchScore,
+        recommendation: analysis.recommendation,
+        analysisJson: analysis as unknown as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  async getLatestJobMatchAnalysis(candidateId: string, organisationId: string) {
+    await this.findById(candidateId, organisationId);
+
+    return prisma.candidateJobMatchAnalysis.findFirst({
+      where: { candidateId, organisationId },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async getJobMatchAnalysisById(
+    analysisId: string,
+    candidateId: string,
+    organisationId: string
+  ) {
+    await this.findById(candidateId, organisationId);
+
+    const analysis = await prisma.candidateJobMatchAnalysis.findFirst({
+      where: { id: analysisId, candidateId, organisationId },
+    });
+
+    if (!analysis) {
+      throw new AppError("Job match analysis not found", 404);
+    }
+
+    return analysis;
+  }
+
+  async saveJobMatchInterviewQuestions(
+    analysisId: string,
+    candidateId: string,
+    organisationId: string,
+    questions: import("@/lib/validations/job-match").JobMatchInterviewQuestions
+  ) {
+    await this.getJobMatchAnalysisById(analysisId, candidateId, organisationId);
+
+    return prisma.candidateJobMatchAnalysis.update({
+      where: { id: analysisId },
+      data: {
+        interviewQuestionsJson: questions as unknown as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  async saveJobMatchRecruiterEmail(
+    analysisId: string,
+    candidateId: string,
+    organisationId: string,
+    template: import("@/lib/validations/job-match").RecruiterEmailTemplate,
+    email: import("@/lib/validations/job-match").RecruiterEmail
+  ) {
+    const existing = await this.getJobMatchAnalysisById(
+      analysisId,
+      candidateId,
+      organisationId
+    );
+
+    const current =
+      (existing.recruiterEmailsJson as Record<string, unknown> | null) ?? {};
+
+    return prisma.candidateJobMatchAnalysis.update({
+      where: { id: analysisId },
+      data: {
+        recruiterEmailsJson: {
+          ...current,
+          [template]: {
+            ...email,
+            generatedAt: new Date().toISOString(),
+          },
+        } as Prisma.InputJsonValue,
+      },
+    });
   }
 }
 

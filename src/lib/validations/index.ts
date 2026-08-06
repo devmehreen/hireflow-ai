@@ -81,7 +81,7 @@ export const jobSchema = z.object({
 
 export const noteSchema = z.object({
   content: z.string().min(1, "Note cannot be empty").max(5000),
-  mentions: z.array(z.string()).default([]),
+  mentions: z.array(z.string().min(1)).default([]),
   isPrivate: z.boolean().default(false),
 });
 
@@ -95,6 +95,10 @@ export const interviewSchema = z.object({
   meetingUrl: z.string().url().optional().or(z.literal("")),
   assigneeId: z.string().optional(),
   notes: z.string().optional(),
+});
+
+export const interviewCreateSchema = interviewSchema.extend({
+  requestId: z.string().uuid(),
 });
 
 export const naturalLanguageSearchSchema = z.object({
@@ -151,6 +155,7 @@ export const jobFilterSchema = paginationSchema.extend({
 
 export const jobUpdateSchema = jobSchema.partial().extend({
   status: jobStatusEnum.optional(),
+  closingDate: z.string().datetime().nullable().optional(),
 });
 
 const candidateStageEnum = z.enum([
@@ -171,25 +176,32 @@ const candidateSourceEnum = z.enum([
   "Other",
 ]);
 
-export const candidateCreateSchema = z.object({
-  fullName: z.string().min(1, "Full name is required").max(100),
-  email: z.string().min(1, "Email is required").email("Please enter a valid email"),
-  appliedRole: z.string().min(1, "Applied role is required").max(200),
-  currentStage: candidateStageEnum.default("APPLIED"),
-  phone: z.string().max(30).optional().or(z.literal("")),
-  location: z.string().max(200).optional().or(z.literal("")),
-  currentJobTitle: z.string().max(200).optional().or(z.literal("")),
-  company: z.string().max(200).optional().or(z.literal("")),
-  employmentType: z.string().max(100).optional().or(z.literal("")),
-  salaryExpectation: z.string().max(100).optional().or(z.literal("")),
-  yearsOfExperience: z.coerce.number().int().min(0).max(60).optional(),
-  source: candidateSourceEnum.optional().or(z.literal("")),
-  skills: z.array(z.string().min(1).max(80)).default([]),
-  summary: z.string().max(5000).optional().or(z.literal("")),
-  recruiterNotes: z.string().max(5000).optional().or(z.literal("")),
-});
+export const candidateCreateSchema = z
+  .object({
+    fullName: z.string().min(1, "Full name is required").max(100),
+    email: z.string().min(1, "Email is required").email("Please enter a valid email"),
+    jobId: z.string().min(1).optional().or(z.literal("")),
+    currentStage: candidateStageEnum.default("APPLIED"),
+    phone: z.string().max(30).optional().or(z.literal("")),
+    location: z.string().max(200).optional().or(z.literal("")),
+    currentJobTitle: z.string().max(200).optional().or(z.literal("")),
+    company: z.string().max(200).optional().or(z.literal("")),
+    employmentType: z.string().max(100).optional().or(z.literal("")),
+    salaryExpectation: z.string().max(100).optional().or(z.literal("")),
+    yearsOfExperience: z
+      .union([z.literal(""), z.coerce.number().int().min(0).max(60)])
+      .optional()
+      .transform((value) => (value === "" || value == null ? undefined : value)),
+    source: candidateSourceEnum.optional().or(z.literal("")),
+    skills: z.array(z.string().min(1).max(80)).default([]),
+    summary: z.string().max(5000).optional().or(z.literal("")),
+    recruiterNotes: z.string().max(5000).optional().or(z.literal("")),
+  })
+  .strict();
 
-export const candidateUpdateSchema = candidateCreateSchema.partial();
+export const candidateUpdateSchema = candidateCreateSchema
+  .omit({ jobId: true })
+  .partial();
 
 export const candidateFilterSchema = paginationSchema.extend({
   search: z.string().optional(),
@@ -209,6 +221,13 @@ export const applicationFilterSchema = paginationSchema.extend({
   status: applicationStatusEnum.optional(),
 });
 
+export const applicationCreateSchema = z.object({
+  candidateId: z.string(),
+  jobId: z.string(),
+  stage: pipelineStageEnum.default("APPLIED"),
+  source: z.string().max(100).optional(),
+});
+
 export const stageChangeSchema = z.object({
   stage: pipelineStageEnum,
   note: z.string().max(1000).optional(),
@@ -223,17 +242,27 @@ export const compareCandidatesSchema = z.object({
 
 export const interviewUpdateSchema = interviewSchema
   .partial()
-  .omit({ applicationId: true });
+  .omit({ applicationId: true })
+  .extend({
+    status: interviewStatusEnum.optional(),
+    cancellationReason: z.string().max(500).optional(),
+  });
 
 export const interviewFilterSchema = paginationSchema.extend({
   applicationId: z.string().optional(),
   status: interviewStatusEnum.optional(),
+  activeOnly: z.coerce.boolean().optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
 });
 
 export const noteCreateSchema = noteSchema.extend({
   candidateId: z.string(),
+});
+
+export const noteUpdateSchema = noteSchema.pick({
+  content: true,
+  isPrivate: true,
 });
 
 export const noteFilterSchema = z.object({
@@ -254,6 +283,9 @@ export const funnelFilterSchema = z.object({
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type JobInput = z.infer<typeof jobSchema>;
+export type JobUpdateInput = z.infer<typeof jobUpdateSchema>;
 export type InterviewInput = z.infer<typeof interviewSchema>;
+export type InterviewCreateInput = z.infer<typeof interviewCreateSchema>;
 export type CandidateCreateInput = z.infer<typeof candidateCreateSchema>;
 export type CandidateUpdateInput = z.infer<typeof candidateUpdateSchema>;
+export type ApplicationCreateInput = z.infer<typeof applicationCreateSchema>;

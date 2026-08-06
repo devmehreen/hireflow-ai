@@ -22,8 +22,30 @@ export const CANDIDATE_SOURCES = [
 
 export type CandidateSource = (typeof CANDIDATE_SOURCES)[number];
 
+export type CandidateListMatchSummary = {
+  activeApplicationCount: number;
+  analysedApplicationCount: number;
+  hasAnalysedApplications: boolean;
+  singleApplicationMatch?: {
+    jobTitle: string;
+    matchScore: number;
+    recommendation: string;
+  };
+};
+
 export type CandidateWithMeta = Candidate & {
   _count?: { applications: number; documents: number };
+  applicationMatchSummary?: CandidateListMatchSummary;
+  applications?: Array<{
+    id: string;
+    jobId: string;
+    stage: string;
+    appliedAt: string | Date;
+    aiScore?: number | null;
+    jobMatchScore?: number | null;
+    jobMatchRecommendation?: string | null;
+    job: { id: string; title: string; status?: string };
+  }>;
   documents?: Array<{
     id: string;
     fileName: string;
@@ -38,7 +60,7 @@ export type CandidateWithMeta = Candidate & {
 export type CandidateInsert = {
   fullName: string;
   email: string;
-  appliedRole: string;
+  appliedRole?: string;
   currentStage: CandidateStage;
   phone?: string;
   location?: string;

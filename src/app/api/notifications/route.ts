@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireApiAuth } from "@/lib/api/auth";
 import { handleApiError, AppError } from "@/lib/api/errors";
 import { notificationUpdateSchema } from "@/lib/validations";
+import { dedupeNotificationsById } from "@/lib/notifications/dedupe-notifications";
 
 export async function GET(request: Request) {
   try {
@@ -13,15 +14,17 @@ export async function GET(request: Request) {
     const unreadOnly = searchParams.get("unreadOnly") === "true";
     const limit = Math.min(Number(searchParams.get("limit") ?? 50), 100);
 
-    const notifications = await prisma.notification.findMany({
-      where: {
-        userId: auth.session.user.id,
-        organisationId: auth.session.user.organisationId,
-        ...(unreadOnly && { isRead: false }),
-      },
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    });
+    const notifications = dedupeNotificationsById(
+      await prisma.notification.findMany({
+        where: {
+          userId: auth.session.user.id,
+          organisationId: auth.session.user.organisationId,
+          ...(unreadOnly && { isRead: false }),
+        },
+        orderBy: { createdAt: "desc" },
+        take: limit,
+      })
+    );
 
     const unreadCount = await prisma.notification.count({
       where: {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Briefcase, Plus, Search } from "lucide-react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { PermissionGate } from "@/components/auth/permission-gate";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { JobRowActions } from "@/components/jobs/job-row-actions";
+import { usePermissions } from "@/hooks/use-permissions";
 import { apiFetch, buildQuery } from "@/lib/api/client";
 import { formatDate, pipelineStageLabel } from "@/lib/utils";
 
@@ -50,6 +53,7 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "success" | "warn
 export default function JobsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("all");
+  const { can } = usePermissions();
 
   const { data, isLoading } = useQuery({
     queryKey: ["jobs", search, status],
@@ -73,12 +77,14 @@ export default function JobsPage() {
               Manage open roles and track applicant volume
             </p>
           </div>
-          <Button asChild>
-            <Link href="/jobs/new">
-              <Plus />
-              Create job
-            </Link>
-          </Button>
+          <PermissionGate permission="MANAGE_JOBS">
+            <Button asChild>
+              <Link href="/jobs/new">
+                <Plus />
+                Create job
+              </Link>
+            </Button>
+          </PermissionGate>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -113,7 +119,11 @@ export default function JobsPage() {
             icon={Briefcase}
             title="No jobs found"
             description="Create your first job posting to start receiving applications."
-            action={{ label: "Create job", href: "/jobs/new" }}
+            action={
+              can("MANAGE_JOBS")
+                ? { label: "Create job", href: "/jobs/new" }
+                : undefined
+            }
           />
         ) : (
           <Card className="surface-card">
@@ -134,6 +144,9 @@ export default function JobsPage() {
                       <th>Type</th>
                       <th>Applicants</th>
                       <th>Created</th>
+                      <th className="w-12">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -166,6 +179,9 @@ export default function JobsPage() {
                         </td>
                         <td className="text-muted-foreground">
                           {formatDate(job.createdAt)}
+                        </td>
+                        <td className="text-right">
+                          <JobRowActions jobId={job.id} />
                         </td>
                       </tr>
                     ))}

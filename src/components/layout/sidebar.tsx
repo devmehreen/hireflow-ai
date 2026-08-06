@@ -15,12 +15,12 @@ import {
   Shield,
   UserCircle,
   Users,
+  Sparkles,
   Workflow,
   X,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -31,9 +31,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
+import { RoleBadge } from "@/components/auth/role-badge";
 import {
   hasPermission,
-  ROLE_LABELS,
   type Permission,
 } from "@/lib/auth/permissions";
 import { cn, getInitials } from "@/lib/utils";
@@ -55,16 +55,22 @@ const NAV_ITEMS: NavItem[] = [
     permission: "VIEW_CANDIDATES",
   },
   {
+    label: "AI Assistant",
+    href: "/assistant",
+    icon: Sparkles,
+    permission: "VIEW_CANDIDATES",
+  },
+  {
     label: "Pipeline",
     href: "/pipeline",
     icon: Workflow,
-    permission: "MANAGE_PIPELINE",
+    permission: "VIEW_PIPELINE",
   },
   {
     label: "Interviews",
     href: "/calendar",
     icon: Calendar,
-    permission: "SCHEDULE_INTERVIEWS",
+    permission: "VIEW_INTERVIEWS",
   },
   {
     label: "Analytics",
@@ -242,12 +248,7 @@ export function Sidebar({
                   <p className="truncate text-sm font-medium">
                     {user.firstName} {user.lastName}
                   </p>
-                  <Badge
-                    variant="secondary"
-                    className="mt-1 border-0 bg-sidebar-accent text-[10px] font-normal text-sidebar-foreground/70"
-                  >
-                    {ROLE_LABELS[user.role]}
-                  </Badge>
+                  <RoleBadge role={user.role} className="mt-1 text-[10px]" />
                 </div>
               )}
             </div>

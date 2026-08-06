@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Plus, Search, UserCircle, X } from "lucide-react";
 import { CandidateTable } from "@/components/candidates/candidate-table";
+import { PermissionGate } from "@/components/auth/permission-gate";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
@@ -90,12 +91,14 @@ function CandidatesContent() {
               : `${total} candidate${total !== 1 ? "s" : ""} in your workspace`}
           </p>
         </div>
-        <Button asChild>
-          <Link href="/candidates/new">
-            <Plus />
-            Add Candidate
-          </Link>
-        </Button>
+        <PermissionGate permission="MANAGE_CANDIDATES">
+          <Button asChild>
+            <Link href="/candidates/new">
+              <Plus />
+              Add Candidate
+            </Link>
+          </Button>
+        </PermissionGate>
       </div>
 
       <div className="surface-card space-y-4 p-4">

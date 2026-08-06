@@ -1,235 +1,52 @@
-"use client";
+import { redirect } from "next/navigation";
+import { RedirectIfAuthenticated } from "@/components/auth/redirect-if-authenticated";
+import { getSession } from "@/lib/auth/session";
+import { getInvitationPreview } from "@/features/members/invitation-service";
+import { RegisterForm } from "./register-form";
 
-import { useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { PasswordInput } from "@/components/ui/password-input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { signUpSchema, type SignUpInput } from "@/lib/validations";
-import { cn } from "@/lib/utils";
+export const dynamic = "force-dynamic";
 
-export default function RegisterPage() {
-  const router = useRouter();
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const submittingRef = useRef(false);
+type RegisterPageProps = {
+  searchParams: Promise<{ invite?: string }>;
+};
 
-  const {
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm<SignUpInput>({
-    resolver: zodResolver(signUpSchema),
-    defaultValues: {
-      fullName: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-    },
-  });
+export default async function RegisterPage({ searchParams }: RegisterPageProps) {
+  const session = await getSession();
+  const { invite } = await searchParams;
 
-  async function onSubmit(data: SignUpInput) {
-    if (submittingRef.current) return;
-    submittingRef.current = true;
-    setServerError(null);
+  if (session?.user) {
+    if (invite) {
+      redirect(`/invite/${invite}`);
+    }
+    redirect("/dashboard");
+  }
 
+  let inviteEmail: string | undefined;
+  let hasExistingAccount = false;
+
+  if (invite) {
     try {
-      const response = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        if (result.details) {
-          for (const [field, messages] of Object.entries(result.details)) {
-            const message = (messages as string[])[0];
-            if (message && field in data) {
-              setError(field as keyof SignUpInput, { message });
-            }
-          }
-        }
-        setServerError(
-          result.error ?? "Registration failed. Please try again."
-        );
-        return;
+      const preview = await getInvitationPreview(invite);
+      if (
+        !preview.isAccepted &&
+        !preview.isRevoked &&
+        !preview.isExpired
+      ) {
+        inviteEmail = preview.email;
+        hasExistingAccount = preview.hasExistingAccount;
       }
-
-      const signInResult = await signIn("credentials", {
-        email: data.email.toLowerCase(),
-        password: data.password,
-        redirect: false,
-      });
-
-      if (signInResult?.error) {
-        router.push("/login?registered=true");
-        return;
-      }
-
-      setSuccess(true);
-      router.push("/dashboard");
-      router.refresh();
-    } catch (err) {
-      setServerError(
-        err instanceof Error && err.message
-          ? err.message
-          : "Something went wrong. Please try again."
-      );
-    } finally {
-      submittingRef.current = false;
+    } catch {
+      inviteEmail = undefined;
     }
   }
 
-  const disabled = isSubmitting || submittingRef.current;
-
-  if (success) {
-    return (
-      <Card className="surface-card">
-        <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
-            <CheckCircle2 className="h-7 w-7 text-success" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold">Account created</h2>
-            <p className="text-sm text-muted-foreground">
-              Taking you to your dashboard…
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    );
+  if (invite && hasExistingAccount) {
+    redirect(`/invite/${invite}`);
   }
 
   return (
-    <Card className="surface-card">
-      <CardHeader className="space-y-1 text-center">
-        <CardTitle className="font-heading text-2xl font-semibold">
-          Create account
-        </CardTitle>
-        <CardDescription>
-          Set up your workspace to explore the platform
-        </CardDescription>
-      </CardHeader>
-
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <CardContent className="space-y-4">
-          {serverError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-            >
-              {serverError}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="fullName">Full name</Label>
-            <Input
-              id="fullName"
-              placeholder="Jane Smith"
-              autoComplete="name"
-              disabled={disabled}
-              className={cn(errors.fullName && "border-destructive")}
-              {...register("fullName")}
-            />
-            {errors.fullName && (
-              <p className="text-xs text-destructive">
-                {errors.fullName.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="email">Email address</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="you@company.com"
-              autoComplete="email"
-              disabled={disabled}
-              className={cn(errors.email && "border-destructive")}
-              {...register("email")}
-            />
-            {errors.email && (
-              <p className="text-xs text-destructive">{errors.email.message}</p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <PasswordInput
-              id="password"
-              placeholder="At least 8 characters"
-              autoComplete="new-password"
-              disabled={disabled}
-              className={cn(errors.password && "border-destructive")}
-              {...register("password")}
-            />
-            {errors.password && (
-              <p className="text-xs text-destructive">
-                {errors.password.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">Confirm password</Label>
-            <PasswordInput
-              id="confirmPassword"
-              placeholder="Repeat your password"
-              autoComplete="new-password"
-              disabled={disabled}
-              className={cn(errors.confirmPassword && "border-destructive")}
-              {...register("confirmPassword")}
-            />
-            {errors.confirmPassword && (
-              <p className="text-xs text-destructive">
-                {errors.confirmPassword.message}
-              </p>
-            )}
-          </div>
-
-          <Button type="submit" className="w-full" disabled={disabled}>
-            {disabled ? (
-              <>
-                <Loader2 className="animate-spin" />
-                Creating account…
-              </>
-            ) : (
-              "Create account"
-            )}
-          </Button>
-        </CardContent>
-      </form>
-
-      <CardFooter className="flex flex-col gap-4 pt-0">
-        <p className="w-full text-center text-sm text-muted-foreground">
-          Already have an account?{" "}
-          <Link
-            href="/login"
-            className="font-medium text-primary hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
-      </CardFooter>
-    </Card>
+    <RedirectIfAuthenticated>
+      <RegisterForm inviteToken={invite} inviteEmail={inviteEmail} />
+    </RedirectIfAuthenticated>
   );
 }

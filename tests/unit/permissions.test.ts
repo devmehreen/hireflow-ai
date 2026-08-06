@@ -21,6 +21,12 @@ describe("hasPermission", () => {
   it("denies INTERVIEWER from managing pipeline", () => {
     expect(hasPermission(UserRole.INTERVIEWER, "MANAGE_PIPELINE")).toBe(false);
   });
+
+  it("allows viewers to view interviews but not schedule them", () => {
+    expect(hasPermission(UserRole.VIEWER, "VIEW_INTERVIEWS")).toBe(true);
+    expect(hasPermission(UserRole.VIEWER, "SCHEDULE_INTERVIEWS")).toBe(false);
+    expect(hasPermission(UserRole.VIEWER, "EDIT_INTERVIEWS")).toBe(false);
+  });
 });
 
 describe("hasMinimumRole", () => {
@@ -30,6 +36,10 @@ describe("hasMinimumRole", () => {
 
   it("INTERVIEWER does not meet RECRUITER requirement", () => {
     expect(hasMinimumRole(UserRole.INTERVIEWER, UserRole.RECRUITER)).toBe(false);
+  });
+
+  it("VIEWER does not meet INTERVIEWER requirement", () => {
+    expect(hasMinimumRole(UserRole.VIEWER, UserRole.INTERVIEWER)).toBe(false);
   });
 
   it("HR_ADMIN meets RECRUITER requirement", () => {

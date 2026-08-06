@@ -15,6 +15,7 @@ interface EmptyStateProps {
   description: string;
   action?: EmptyStateAction;
   className?: string;
+  compact?: boolean;
 }
 
 export function EmptyState({
@@ -23,21 +24,44 @@ export function EmptyState({
   description,
   action,
   className,
+  compact = false,
 }: EmptyStateProps) {
   return (
     <div
+      role="status"
       className={cn(
-        "flex flex-col items-center justify-center rounded-xl border border-dashed border-border/60 bg-muted/20 px-6 py-16 text-center backdrop-blur-sm",
+        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 px-6 text-center",
+        compact ? "py-8" : "py-14",
         className
       )}
     >
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/20">
-        <Icon className="h-7 w-7 text-primary" />
+      <div
+        className={cn(
+          "mb-3 flex items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/20",
+          compact ? "h-11 w-11" : "mb-4 h-14 w-14"
+        )}
+        aria-hidden
+      >
+        <Icon className={cn("text-primary", compact ? "h-5 w-5" : "h-7 w-7")} />
       </div>
-      <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm text-muted-foreground">{description}</p>
+      <h3 className={cn("font-semibold tracking-tight", compact ? "text-sm" : "text-base")}>
+        {title}
+      </h3>
+      <p
+        className={cn(
+          "mt-1.5 max-w-sm leading-relaxed text-muted-foreground",
+          compact ? "text-xs" : "text-sm"
+        )}
+      >
+        {description}
+      </p>
       {action && (
-        <Button className="mt-6" onClick={action.onClick} asChild={Boolean(action.href)}>
+        <Button
+          className={cn(compact ? "mt-4" : "mt-5")}
+          size={compact ? "sm" : "default"}
+          onClick={action.onClick}
+          asChild={Boolean(action.href)}
+        >
           {action.href ? <Link href={action.href}>{action.label}</Link> : action.label}
         </Button>
       )}
