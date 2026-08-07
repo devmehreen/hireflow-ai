@@ -14,7 +14,7 @@ import {
 
 import { candidateRepository } from "@/features/candidates/repositories/candidate-repository";
 
-import { applicationRepository } from "@/features/applications/repositories/application-repository";
+import { createCandidateWithOptions } from "@/features/candidates/create-candidate-service";
 
 import { parseCandidateFormData } from "@/features/candidates/form-data";
 
@@ -99,86 +99,6 @@ function notifyCandidateCreated(
     );
 
   }
-
-}
-
-
-
-async function createCandidateRecord(
-
-  organisationId: string,
-
-  userId: string,
-
-  data: ReturnType<typeof candidateCreateSchema.parse>,
-
-  file?: { buffer: Buffer; name: string; type: string; size: number },
-
-  parseWithAi = false
-
-) {
-
-  const { jobId, ...candidateData } = data;
-
-  const normalizedJobId = jobId?.trim() ? jobId.trim() : undefined;
-
-
-
-  const candidate = file
-
-    ? (
-
-        await candidateRepository.createWithCV(
-
-          organisationId,
-
-          candidateData,
-
-          file,
-
-          userId,
-
-          parseWithAi
-
-        )
-
-      )
-
-    : await candidateRepository.create(organisationId, candidateData, userId);
-
-
-
-  if (!normalizedJobId) {
-
-    return { candidate, application: null as null };
-
-  }
-
-
-
-  const application = await applicationRepository.create(
-
-    organisationId,
-
-    {
-
-      candidateId: candidate.id,
-
-      jobId: normalizedJobId,
-
-      stage: "APPLIED",
-
-      ...(candidateData.source ? { source: candidateData.source } : {}),
-
-    },
-
-    userId
-
-  );
-
-
-
-  return { candidate, application };
 
 }
 
@@ -304,7 +224,8 @@ export async function POST(request: Request) {
 
         const buffer = Buffer.from(await file.arrayBuffer());
 
-        const { candidate, application } = await createCandidateRecord(
+        const { candidate, application, warnings, cvAnalysisCompleted } =
+          await createCandidateWithOptions(
 
           organisationId,
 
@@ -330,19 +251,19 @@ export async function POST(request: Request) {
 
         notifyCandidateCreated(organisationId, userId, candidate, {
 
-          cvAnalysis: parseWithAi,
+          cvAnalysis: cvAnalysisCompleted,
 
           linkedJobTitle: application?.job.title,
 
         });
 
-        return NextResponse.json({ candidate, application }, { status: 201 });
+        return NextResponse.json({ candidate, application, warnings }, { status: 201 });
 
       }
 
 
 
-      const { candidate, application } = await createCandidateRecord(
+      const { candidate, application, warnings } = await createCandidateWithOptions(
 
         organisationId,
 
@@ -358,7 +279,7 @@ export async function POST(request: Request) {
 
       });
 
-      return NextResponse.json({ candidate, application }, { status: 201 });
+      return NextResponse.json({ candidate, application, warnings }, { status: 201 });
 
     }
 
@@ -390,7 +311,7 @@ export async function POST(request: Request) {
 
 
 
-    const { candidate, application } = await createCandidateRecord(
+    const { candidate, application, warnings } = await createCandidateWithOptions(
 
       organisationId,
 
@@ -410,7 +331,7 @@ export async function POST(request: Request) {
 
 
 
-    return NextResponse.json({ candidate, application }, { status: 201 });
+    return NextResponse.json({ candidate, application, warnings }, { status: 201 });
 
   } catch (error) {
 

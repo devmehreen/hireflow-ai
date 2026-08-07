@@ -9,6 +9,28 @@ export class ApiError extends Error {
   }
 }
 
+type ApiErrorBody = {
+  error?: string | { message?: string };
+  message?: string;
+  details?: unknown;
+};
+
+export function getApiErrorMessage(
+  body: ApiErrorBody,
+  fallback = "Request failed. Please try again."
+): string {
+  if (typeof body.message === "string") return body.message;
+  if (typeof body.error === "string") return body.error;
+  if (
+    body.error &&
+    typeof body.error === "object" &&
+    typeof body.error.message === "string"
+  ) {
+    return body.error.message;
+  }
+  return fallback;
+}
+
 export async function apiFetch<T>(
   url: string,
   options?: RequestInit
@@ -22,17 +44,9 @@ export async function apiFetch<T>(
   });
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({})) as {
-      error?: string | { message?: string };
-      message?: string;
-    };
-    const message =
-      (typeof body.message === "string" ? body.message : undefined) ??
-      (typeof body.error === "string"
-        ? body.error
-        : body.error?.message) ??
-      `Request failed (${res.status})`;
-    throw new ApiError(message, res.status, body);
+    const body = (await res.json().catch(() => ({}))) as ApiErrorBody;
+    const message = getApiErrorMessage(body, `Request failed (${res.status})`);
+    throw new ApiError(message, res.status, body.details ?? body);
   }
 
   return res.json() as Promise<T>;

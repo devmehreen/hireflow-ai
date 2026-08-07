@@ -1,13 +1,17 @@
-import { ApiError } from "@/lib/api/client";
+import { ApiError, getApiErrorMessage } from "@/lib/api/client";
 import type { CandidateCreateInput } from "@/lib/validations";
 import { buildCandidateFormData } from "@/features/candidates/form-data";
 
 async function parseResponse<T>(res: Response): Promise<T> {
-  const body = await res.json().catch(() => ({}));
+  const body = (await res.json().catch(() => ({}))) as {
+    error?: string | { message?: string };
+    message?: string;
+    details?: unknown;
+  };
 
   if (!res.ok) {
     throw new ApiError(
-      body.error ?? "Request failed. Please try again.",
+      getApiErrorMessage(body),
       res.status,
       body.details
     );
@@ -16,13 +20,16 @@ async function parseResponse<T>(res: Response): Promise<T> {
   return body as T;
 }
 
+export type CreateCandidateResult = {
+  candidate: { id: string };
+  application?: { job: { id: string; title: string } } | null;
+  warnings?: string[];
+};
+
 export async function createCandidate(
   data: CandidateCreateInput,
   cvFile?: File
-): Promise<{
-  candidate: { id: string };
-  application?: { job: { id: string; title: string } } | null;
-}> {
+): Promise<CreateCandidateResult> {
   const res = await fetch("/api/candidates", {
     method: "POST",
     body: buildCandidateFormData(data, cvFile),

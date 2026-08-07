@@ -30,6 +30,10 @@ import { pipelineStageLabel } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/client";
 import { validateCvFile } from "@/lib/files/validation";
+import {
+  shouldBlockCandidateFormSubmit,
+  shouldReleaseCandidateFormSubmitLock,
+} from "@/features/candidates/candidate-form-submission";
 
 interface CandidateFormProps {
   defaultValues?: Partial<CandidateCreateInput>;
@@ -87,9 +91,11 @@ export function CandidateForm({
   });
 
   async function handleFormSubmit(data: CandidateCreateInput) {
-    if (submittingRef.current) return;
+    if (shouldBlockCandidateFormSubmit(submittingRef.current)) return;
     submittingRef.current = true;
     setServerError(null);
+
+    let succeeded = false;
 
     try {
       if (cvFile) {
@@ -105,6 +111,7 @@ export function CandidateForm({
       }
 
       await onSubmit(data, cvFile ?? undefined);
+      succeeded = true;
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === "object") {
         let hasFieldErrors = false;
@@ -125,7 +132,9 @@ export function CandidateForm({
         );
       }
     } finally {
-      submittingRef.current = false;
+      if (shouldReleaseCandidateFormSubmitLock(succeeded)) {
+        submittingRef.current = false;
+      }
     }
   }
 
