@@ -1,18 +1,73 @@
 # HireFlow AI
 
- Live Demo: https://hireflow-ai-coral.vercel.app
+## Live Demo
 
-HireFlow AI is a full-stack applicant tracking system built as a portfolio project. It helps recruitment teams manage jobs, candidates, and applications in one workspace — from CV intake and AI-assisted screening through pipeline management, interview scheduling, team collaboration, and analytics.
+HireFlow AI is built for deployment on **Vercel** with PostgreSQL. To explore the product:
 
-The platform is designed for multi-industry hiring (healthcare, finance, retail, construction, education, hospitality, and more), not just software roles.
+1. Follow the [Getting started](#getting-started) steps below (or use your hosted deployment URL if available).
+2. Seed demo data and sign in with the demo account:
+
+| Field | Value |
+|-------|-------|
+| Email | `sarah.chen@meridianhealthcare.example.com` |
+| Password | `Demo1234!` |
+
+Recommended pages to explore: `/dashboard`, `/candidates`, `/jobs`, `/assistant`, `/pipeline`, `/calendar`, and `/analytics`.
+
+---
+
+HireFlow AI is a production-style full-stack Applicant Tracking System (ATS) that streamlines modern recruitment using AI-powered CV analysis, candidate matching, interview scheduling, collaboration tools, and recruitment analytics.
+
+Built with Next.js, TypeScript, PostgreSQL, Prisma, Google Gemini, and modern React tooling, the project demonstrates end-to-end software engineering including authentication, AI integration, role-based access control, database design, deployment, and scalable application architecture.
 
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?style=flat-square&logo=typescript)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue?style=flat-square&logo=postgresql)
+![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=flat-square&logo=prisma)
 
 ---
 
-## Key features
+## Why I Built HireFlow AI
+
+I wanted to build a realistic software engineering portfolio project that demonstrates much more than CRUD functionality.
+
+Recruitment platforms combine authentication, databases, AI, analytics, scheduling, permissions, and complex relationships between users, jobs and candidates, making them an excellent real-world engineering challenge.
+
+The project was designed to simulate a production SaaS application while giving me experience building scalable full-stack software from the ground up.
+
+---
+
+## Key Highlights
+
+- Full-stack Applicant Tracking System (ATS)
+- AI-powered CV analysis using Google Gemini
+- AI job-to-candidate matching
+- AI Recruitment Assistant
+- Candidate comparison
+- Interview scheduling and management
+- Recruitment analytics dashboard
+- Team collaboration and notes
+- Role-based access control
+- Authentication with NextAuth
+- PostgreSQL database using Prisma ORM
+- Responsive modern UI
+- Live deployment on Vercel
+
+---
+
+## Screenshots
+
+No screenshot assets are bundled in the repository. To explore the product visually:
+
+1. Follow [Getting started](#getting-started) below.
+2. Seed demo data and sign in with the demo account.
+3. Visit `/dashboard`, `/candidates`, `/jobs`, `/assistant`, `/pipeline`, `/calendar`, and `/analytics`.
+
+For API details see [docs/API.md](docs/API.md). For deployment see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## Features
 
 Features verified against the current codebase. Items marked **partial** or **legacy** are implemented but incomplete, experimental, or not exposed in the main UI.
 
@@ -45,32 +100,11 @@ Features verified against the current codebase. Items marked **partial** or **le
 | Rate limiting via Redis | Present in code but **not wired** to API routes |
 | Slack / Teams integrations | Not implemented (env placeholders only) |
 
----
-
-## AI architecture
-
-HireFlow uses **two AI providers**. Gemini powers the flagship recruitment features. OpenAI remains on a small number of legacy routes. The project is **not** fully Gemini-powered.
-
-| AI feature | Provider | Implementation status |
-|------------|----------|------------------------|
-| CV analysis (Gemini form flow) | Google Gemini API | Active |
-| Job-match analysis | Google Gemini API | Active |
-| AI Recruitment Assistant | Google Gemini API | Active |
-| Candidate comparison (job compare) | Google Gemini API | Active |
-| Recruiter email generation | Google Gemini API | Active |
-| Job-match interview questions | Google Gemini API | Active |
-| Calendar interview questions | OpenAI GPT-4o-mini | Active (legacy) |
-| Application scoring | OpenAI GPT-4o-mini | Legacy API only (no UI) |
-| Natural-language candidate search | OpenAI GPT-4o-mini | Legacy API only (no UI) |
-| Legacy candidate compare API | OpenAI GPT-4o-mini | Legacy API only (superseded by job compare) |
-| CV text extraction on upload | Rule-based (`pdf-parse`, `mammoth`) | Active (non-AI) |
-
-Primary implementation: `src/lib/ai/gemini-shared.ts` (`GEMINI_API_KEY`).  
-Legacy implementation: `src/lib/ai/openai.ts` (`OPENAI_API_KEY`).
+The platform is designed for multi-industry hiring (healthcare, finance, retail, construction, education, hospitality, and more), not just software roles.
 
 ---
 
-## Technology stack
+## Technology Stack
 
 | Layer | Technology |
 |-------|------------|
@@ -94,13 +128,37 @@ Redis (`ioredis`) is included as infrastructure code but is **not currently used
 
 ---
 
-## Architecture and project structure
+## AI Architecture
+
+HireFlow uses **two AI providers**. Gemini powers the flagship recruitment features. OpenAI remains on a small number of legacy routes. The project is **not** fully Gemini-powered.
+
+| AI feature | Provider | Implementation status |
+|------------|----------|------------------------|
+| CV analysis (Gemini form flow) | Google Gemini API | Active |
+| Job-match analysis | Google Gemini API | Active |
+| AI Recruitment Assistant | Google Gemini API | Active |
+| Candidate comparison (job compare) | Google Gemini API | Active |
+| Recruiter email generation | Google Gemini API | Active |
+| Job-match interview questions | Google Gemini API | Active |
+| Calendar interview questions | OpenAI GPT-4o-mini | Active (legacy) |
+| Application scoring | OpenAI GPT-4o-mini | Legacy API only (no UI) |
+| Natural-language candidate search | OpenAI GPT-4o-mini | Legacy API only (no UI) |
+| Legacy candidate compare API | OpenAI GPT-4o-mini | Legacy API only (superseded by job compare) |
+| CV text extraction on upload | Rule-based (`pdf-parse`, `mammoth`) | Active (non-AI) |
+
+Primary implementation: `src/lib/ai/gemini-shared.ts` (`GEMINI_API_KEY`).
+
+Legacy implementation: `src/lib/ai/openai.ts` (`OPENAI_API_KEY`).
+
+---
+
+## Project Structure
 
 ```
 src/
 ├── app/                    # Pages and API routes (Next.js App Router)
 │   ├── (auth)/             # Login, register, password reset
-│   ├── api/                # REST API endpoints
+│   ├── api/                # REST API routes
 │   ├── dashboard/          # Overview
 │   ├── jobs/               # Job management and compare
 │   ├── candidates/         # Talent pool and profiles
@@ -132,7 +190,7 @@ docker-compose.yml          # Local PostgreSQL, Redis, and app services
 
 ---
 
-## Getting started
+## Getting Started
 
 ### Prerequisites
 
@@ -157,7 +215,8 @@ npm.cmd install
 copy .env.example .env
 ```
 
-Add secrets to `.env` or `.env.local`. Next.js loads `.env.local` with higher priority.  
+Add secrets to `.env` or `.env.local`. Next.js loads `.env.local` with higher priority.
+
 **Never commit `.env` or `.env.local`.**
 
 Minimum for local development:
@@ -232,7 +291,7 @@ npm.cmd run test:e2e
 
 ---
 
-## Environment variables
+## Environment Variables
 
 Documented from `process.env` usage in `src/`. Placeholders only — never commit real values.
 
@@ -261,14 +320,15 @@ Documented from `process.env` usage in `src/`. Placeholders only — never commi
 | `RATE_LIMIT_MAX` | No | Documented only | Not wired |
 | `RATE_LIMIT_WINDOW_MS` | No | Documented only | Not wired |
 
-\*Required for all Gemini-powered features. The app runs without it but AI features will fail gracefully with configuration errors.  
-\*\*Required only if you use calendar interview question generation or call legacy OpenAI API routes.
+\* Required for all Gemini-powered features. The app runs without it but AI features will fail gracefully with configuration errors.
+
+\*\* Required only if you use calendar interview question generation or call legacy OpenAI API routes.
 
 See [.env.example](.env.example) for placeholders.
 
 ---
 
-## Roles and permissions
+## Roles & Permissions
 
 Six roles are defined in `src/lib/auth/roles.ts` and enforced server-side via `requireApiPermission()` on API routes and `PermissionGate` in the UI.
 
@@ -299,7 +359,22 @@ Role hierarchy and invite rules: only **Owner** and **HR Admin** can invite new 
 
 ---
 
-## Known limitations
+## Engineering Challenges
+
+This project involved solving a number of real-world engineering problems including:
+
+- Designing an ATS capable of supporting multiple industries rather than software roles only.
+- Building AI-assisted candidate analysis while allowing manual recruiter review.
+- Preventing duplicate interview scheduling.
+- Managing organisation-level permissions and role-based access control.
+- Integrating PostgreSQL with Prisma and Next.js App Router.
+- Deploying authentication, database connections and AI services securely using Vercel environment variables.
+- Designing reusable components across multiple recruitment workflows.
+- Building production-style dashboards from relational recruitment data.
+
+---
+
+## Known Limitations
 
 - **Duplicate interview creation** — idempotency keys and submit guards exist, but duplicate rows have been observed in production-like testing; prevention is not fully proven end-to-end.
 - **Legacy OpenAI paths** — application scoring, orphaned NL search API, and calendar interview questions still depend on OpenAI.
@@ -315,7 +390,24 @@ Role hierarchy and invite rules: only **Owner** and **HR Admin** can invite new 
 
 ---
 
-## Security and privacy notes
+## Future Improvements
+
+Planned improvements include:
+
+- Multi-organisation support
+- Real-time notifications using WebSockets
+- Slack and Microsoft Teams integrations
+- Redis-powered rate limiting
+- Advanced analytics dashboards
+- Candidate self-service portal
+- Hiring approval workflows
+- Resume parsing improvements
+- Email templates
+- Calendar synchronisation
+
+---
+
+## Security and Privacy Notes
 
 - Data is scoped by `organisationId` on API routes and repositories.
 - Permission checks run server-side; do not rely on hidden UI alone.
@@ -323,27 +415,6 @@ Role hierarchy and invite rules: only **Owner** and **HR Admin** can invite new 
 - Store API keys only in `.env` / `.env.local`; never commit them.
 - Invitation tokens and password-reset tokens must be treated as secrets.
 - AI outputs are advisory only and must not be used as sole hiring criteria.
-
----
-
-## Screenshots 
-# Landing Page
-<img width="1919" height="945" alt="image" src="https://github.com/user-attachments/assets/524ed58b-9887-4a3f-90a2-10afab018845" />
-
-# Dashboard
-<img width="1906" height="943" alt="Screenshot 2026-08-07 025735" src="https://github.com/user-attachments/assets/57697446-e008-43a6-91bf-89bfb11d78b9" />
-
-# Candidate Profile 
-<img width="1908" height="930" alt="image" src="https://github.com/user-attachments/assets/169a9b3f-a0db-46e6-86d9-7865540e23f3" />
-
-# AI Job Match
-<img width="1899" height="932" alt="image" src="https://github.com/user-attachments/assets/1107c727-4d4a-4c6e-8d98-af9765d93aa3" />
-
-# Analytics
-<img width="1906" height="882" alt="image" src="https://github.com/user-attachments/assets/70e6dccc-228a-4f0c-90ba-45d30c8fda7d" />
-
-
-For API details see [docs/API.md](docs/API.md). For deployment see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
