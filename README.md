@@ -1,5 +1,7 @@
 # HireFlow AI
 
+ Live Demo: https://hireflow-ai-coral.vercel.app
+
 HireFlow AI is a full-stack applicant tracking system built as a portfolio project. It helps recruitment teams manage jobs, candidates, and applications in one workspace — from CV intake and AI-assisted screening through pipeline management, interview scheduling, team collaboration, and analytics.
 
 The platform is designed for multi-industry hiring (healthcare, finance, retail, construction, education, hospitality, and more), not just software roles.
@@ -324,13 +326,22 @@ Role hierarchy and invite rules: only **Owner** and **HR Admin** can invite new 
 
 ---
 
-## Screenshots and demo
+## Screenshots 
+# Landing Page
+<img width="1919" height="945" alt="image" src="https://github.com/user-attachments/assets/524ed58b-9887-4a3f-90a2-10afab018845" />
 
-No screenshot assets are bundled in the repository. To explore the product:
+# Dashboard
+<img width="1906" height="943" alt="Screenshot 2026-08-07 025735" src="https://github.com/user-attachments/assets/57697446-e008-43a6-91bf-89bfb11d78b9" />
 
-1. Follow [Getting started](#getting-started) above.
-2. Seed demo data and sign in with the demo account.
-3. Visit `/dashboard`, `/candidates`, `/jobs`, `/assistant`, `/pipeline`, `/calendar`, and `/analytics`.
+# Candidate Profile 
+<img width="1908" height="930" alt="image" src="https://github.com/user-attachments/assets/169a9b3f-a0db-46e6-86d9-7865540e23f3" />
+
+# AI Job Match
+<img width="1899" height="932" alt="image" src="https://github.com/user-attachments/assets/1107c727-4d4a-4c6e-8d98-af9765d93aa3" />
+
+# Analytics
+<img width="1906" height="882" alt="image" src="https://github.com/user-attachments/assets/70e6dccc-228a-4f0c-90ba-45d30c8fda7d" />
+
 
 For API details see [docs/API.md](docs/API.md). For deployment see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
