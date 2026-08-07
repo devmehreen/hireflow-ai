@@ -1,6 +1,6 @@
 # HireFlow AI
 
-## Live Demo
+## Live Demo: https://hireflow-ai-coral.vercel.app
 
 HireFlow AI is built for deployment on **Vercel** with PostgreSQL. To explore the product:
 
