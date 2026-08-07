@@ -39,6 +39,8 @@ import {
   getHiringDeadlineStatusLabel,
 } from "@/features/jobs/hiring-deadline";
 import { toast } from "@/hooks/use-toast";
+import { JobStaffingBadge } from "@/components/jobs/job-staffing-badge";
+import { deriveJobStaffingStatus, type JobStaffingStatus } from "@/features/jobs/job-staffing-status";
 
 interface JobDetail {
   id: string;
@@ -56,6 +58,7 @@ interface JobDetail {
   benefits: string[];
   closingDate: string | null;
   createdAt: string;
+  staffingStatus?: JobStaffingStatus;
   _count: { applications: number };
 }
 
@@ -110,6 +113,11 @@ export default function JobDetailPage({
 
   const job = jobData?.job;
   const applications = appsData?.applications ?? [];
+  const staffingStatus =
+    job?.staffingStatus ??
+    deriveJobStaffingStatus(
+      applications.map((application) => ({ stage: application.stage }))
+    );
   const deadlineStatus =
     job?.closingDate && job.status === "OPEN"
       ? getHiringDeadlineStatus(
@@ -169,6 +177,7 @@ export default function JobDetailPage({
               <Badge variant={STATUS_VARIANT[job.status] ?? "secondary"}>
                 {pipelineStageLabel(job.status)}
               </Badge>
+              <JobStaffingBadge status={staffingStatus} />
             </div>
             <div className="mt-2 flex flex-wrap gap-4 text-sm text-muted-foreground">
               {job.department && <span>{job.department}</span>}

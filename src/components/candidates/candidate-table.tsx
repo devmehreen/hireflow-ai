@@ -28,7 +28,11 @@ import {
   CANDIDATE_STAGES,
   type CandidateWithMeta,
 } from "@/features/candidates/types";
-import { getCandidateApplicationDisplay, getApplicationCount } from "@/features/candidates/candidate-application-display";
+import {
+  getCandidateApplicationDisplay,
+  getApplicationCount,
+} from "@/features/candidates/candidate-application-display";
+import { resolveCandidateStageUpdateTarget } from "@/features/candidates/candidate-stage-update";
 import { getScoreColour } from "@/lib/score-colours";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
@@ -37,28 +41,63 @@ interface CandidateTableProps {
   candidates: CandidateWithMeta[];
 }
 
+function invalidateStageQueries(
+  queryClient: ReturnType<typeof useQueryClient>
+) {
+  queryClient.invalidateQueries({ queryKey: ["candidates"] });
+  queryClient.invalidateQueries({ queryKey: ["candidate"] });
+  queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+  queryClient.invalidateQueries({ queryKey: ["candidate-stats"] });
+  queryClient.invalidateQueries({ queryKey: ["pipeline-applications"] });
+  queryClient.invalidateQueries({ queryKey: ["job-applications"] });
+  queryClient.invalidateQueries({ queryKey: ["jobs"] });
+  queryClient.invalidateQueries({ queryKey: ["job"] });
+}
+
 export function CandidateTable({ candidates }: CandidateTableProps) {
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const canManagePipeline = can("MANAGE_PIPELINE");
-  const canManageCandidates = can("MANAGE_CANDIDATES");
-  const canDeleteCandidates = can("DELETE_CANDIDATES");
   const [quickViewCandidate, setQuickViewCandidate] = useState<CandidateWithMeta | null>(
     null
   );
 
   const stageMutation = useMutation({
-    mutationFn: ({ id, stage }: { id: string; stage: CandidateStage }) =>
-      apiFetch(`/api/candidates/${id}`, {
+    mutationFn: async ({
+      candidate,
+      stage,
+    }: {
+      candidate: CandidateWithMeta;
+      stage: CandidateStage;
+    }) => {
+      const target = resolveCandidateStageUpdateTarget(candidate);
+
+      if (target.type === "none") {
+        throw new Error("This candidate has no job application to update.");
+      }
+
+      if (target.type === "application") {
+        return apiFetch(`/api/applications/${target.applicationId}/stage`, {
+          method: "PATCH",
+          body: JSON.stringify({ stage }),
+        });
+      }
+
+      return apiFetch(`/api/candidates/${target.candidateId}`, {
         method: "PATCH",
         body: JSON.stringify({ currentStage: stage }),
-      }),
+      });
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["candidates"] });
+      invalidateStageQueries(queryClient);
       toast({ title: "Stage updated", variant: "success" });
     },
     onError: (err: Error) => {
-      toast({ title: "Failed to update stage", description: err.message, variant: "destructive" });
+      toast({
+        title: "Failed to update stage",
+        description: err.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -87,7 +126,11 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
               const singleMatch = matchSummary?.singleApplicationMatch;
               const applicationDisplay = getCandidateApplicationDisplay(candidate);
               const applicationCount = getApplicationCount(candidate);
-              const hasApplications = applicationCount > 0;
+              const stageTarget = resolveCandidateStageUpdateTarget(candidate);
+              const canChangeStage =
+                canManagePipeline &&
+                stageTarget.type !== "none" &&
+                applicationCount <= 1;
 
               return (
                 <tr
@@ -190,7 +233,7 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
                     )}
                   </td>
                   <td>
-                    {hasApplications && canManagePipeline ? (
+                    {canChangeStage ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <button
@@ -207,11 +250,12 @@ export function CandidateTable({ candidates }: CandidateTableProps) {
                             <DropdownMenuItem
                               key={stage}
                               disabled={
-                                stage === candidate.currentStage || stageMutation.isPending
+                                stage === stageTarget.currentStage ||
+                                stageMutation.isPending
                               }
                               onClick={() =>
                                 stageMutation.mutate({
-                                  id: candidate.id,
+                                  candidate,
                                   stage: stage as CandidateStage,
                                 })
                               }

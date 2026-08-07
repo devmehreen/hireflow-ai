@@ -3,6 +3,10 @@ import { AppError } from "@/lib/api/errors";
 import { slugify } from "@/lib/utils";
 import type { JobInput, JobUpdateInput } from "@/lib/validations";
 import type { JobStatus, Prisma } from "@prisma/client";
+import {
+  deriveJobStaffingStatus,
+  type JobStaffingStatus,
+} from "@/features/jobs/job-staffing-status";
 
 export interface JobListFilters {
   status?: JobStatus;
@@ -30,6 +34,17 @@ async function generateUniqueJobSlug(
   }
 
   return slug;
+}
+
+function withStaffingStatus<
+  T extends {
+    applications?: Array<{ stage: string; status: string }>;
+  },
+>(job: T): T & { staffingStatus: JobStaffingStatus } {
+  return {
+    ...job,
+    staffingStatus: deriveJobStaffingStatus(job.applications ?? []),
+  };
 }
 
 export class JobRepository {
@@ -61,6 +76,9 @@ export class JobRepository {
           createdBy: {
             select: { id: true, firstName: true, lastName: true },
           },
+          applications: {
+            select: { stage: true, status: true },
+          },
           _count: { select: { applications: true } },
         },
       }),
@@ -68,7 +86,7 @@ export class JobRepository {
     ]);
 
     return {
-      jobs,
+      jobs: jobs.map(withStaffingStatus),
       pagination: {
         page,
         limit,
@@ -85,6 +103,9 @@ export class JobRepository {
         createdBy: {
           select: { id: true, firstName: true, lastName: true },
         },
+        applications: {
+          select: { stage: true, status: true },
+        },
         _count: { select: { applications: true } },
       },
     });
@@ -93,7 +114,7 @@ export class JobRepository {
       throw new AppError("Job not found", 404);
     }
 
-    return job;
+    return withStaffingStatus(job);
   }
 
   async create(

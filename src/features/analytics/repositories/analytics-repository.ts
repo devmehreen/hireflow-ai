@@ -85,7 +85,10 @@ export class AnalyticsRepository {
       }),
       prisma.application.groupBy({
         by: ["stage"],
-        where: { organisationId, status: "ACTIVE" },
+        where: {
+          organisationId,
+          status: { not: "WITHDRAWN" },
+        },
         _count: { id: true },
       }),
     ]);

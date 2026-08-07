@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/api/errors";
+import { pipelineStageToCandidateStage } from "@/features/applications/stage-sync";
 import { analyzeCandidate } from "@/lib/ai/openai";
 import type { ParsedCV } from "@/lib/documents/parser";
 import type {
@@ -246,13 +247,26 @@ export class ApplicationRepository {
     if (toStage === "HIRED") {
       statusUpdate.status = "HIRED";
       statusUpdate.hiredAt = now;
+      statusUpdate.rejectedAt = null;
     } else if (toStage === "REJECTED") {
       statusUpdate.status = "REJECTED";
       statusUpdate.rejectedAt = now;
+      statusUpdate.hiredAt = null;
+    } else if (
+      fromStage === "HIRED" ||
+      fromStage === "REJECTED" ||
+      application.status === "HIRED" ||
+      application.status === "REJECTED"
+    ) {
+      statusUpdate.status = "ACTIVE";
+      statusUpdate.hiredAt = null;
+      statusUpdate.rejectedAt = null;
     }
 
-    const [updated] = await prisma.$transaction([
-      prisma.application.update({
+    const candidateStage = pipelineStageToCandidateStage(toStage);
+
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.application.update({
         where: { id },
         data: statusUpdate,
         include: {
@@ -261,8 +275,9 @@ export class ApplicationRepository {
           },
           job: { select: { id: true, title: true, createdById: true } },
         },
-      }),
-      prisma.stageHistory.create({
+      });
+
+      await tx.stageHistory.create({
         data: {
           applicationId: id,
           fromStage,
@@ -270,10 +285,17 @@ export class ApplicationRepository {
           changedBy,
           note,
         },
-      }),
-    ]);
+      });
 
-    return updated;
+      if (candidateStage) {
+        await tx.candidate.update({
+          where: { id: application.candidateId },
+          data: { currentStage: candidateStage },
+        });
+      }
+
+      return updated;
+    });
   }
 
   async getStageHistory(id: string, organisationId: string) {

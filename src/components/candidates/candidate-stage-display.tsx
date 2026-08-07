@@ -1,43 +1,43 @@
-import { Badge } from "@/components/ui/badge";
+"use client";
+
+import type { CandidateStage } from "@prisma/client";
 import { StageBadge } from "@/components/candidates/stage-badge";
-import { getApplicationCount } from "@/features/candidates/candidate-application-display";
-import { cn } from "@/lib/utils";
+import {
+  getApplicationCountForStageUpdate,
+  getDisplayedCandidateStage,
+} from "@/features/candidates/candidate-stage-update";
 
-type CandidateStageDisplaySource = {
-  currentStage: string;
-  applications?: Array<{ stage?: string }>;
-  _count?: { applications: number };
-  applicationMatchSummary?: { activeApplicationCount: number };
-};
-
-interface CandidateStageDisplayProps {
-  candidate: CandidateStageDisplaySource;
+type CandidateStageDisplayProps = {
+  candidate: {
+    id: string;
+    currentStage: CandidateStage | string;
+    applications?: Array<{ id?: string; stage?: string }>;
+  };
   className?: string;
-}
+};
 
 export function CandidateStageDisplay({
   candidate,
   className,
 }: CandidateStageDisplayProps) {
-  const applicationCount = getApplicationCount(candidate);
+  const applicationCount = getApplicationCountForStageUpdate(candidate);
 
-  if (applicationCount === 0) {
+  if (applicationCount > 1) {
     return (
-      <Badge
-        variant="outline"
-        className={cn(
-          "border-border/80 bg-muted/40 font-normal text-muted-foreground",
-          className
-        )}
-      >
-        Talent pool
-      </Badge>
+      <span className="text-xs text-muted-foreground">
+        Multiple applications
+      </span>
     );
   }
 
-  if (applicationCount === 1 && candidate.applications?.[0]?.stage) {
-    return <StageBadge stage={candidate.applications[0].stage} className={className} />;
-  }
+  const displayedStage = getDisplayedCandidateStage({
+    id: candidate.id,
+    currentStage: candidate.currentStage as CandidateStage,
+    applications: candidate.applications?.map((application, index) => ({
+      id: application.id ?? `application-${index}`,
+      stage: application.stage ?? String(candidate.currentStage),
+    })),
+  });
 
-  return <StageBadge stage={candidate.currentStage} className={className} />;
+  return <StageBadge stage={displayedStage} className={className} />;
 }

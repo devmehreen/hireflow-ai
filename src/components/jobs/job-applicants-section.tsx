@@ -89,6 +89,7 @@ export function JobApplicantsSection({
       toast({ title: "Application stage updated", variant: "success" });
       queryClient.invalidateQueries({ queryKey: ["job-applications", jobId] });
       queryClient.invalidateQueries({ queryKey: ["job", jobId] });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
       queryClient.invalidateQueries({ queryKey: ["candidates"] });
       queryClient.invalidateQueries({ queryKey: ["candidate"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });

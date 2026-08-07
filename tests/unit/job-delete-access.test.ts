@@ -43,6 +43,9 @@ describe("jobRepository.delete", () => {
         createdBy: {
           select: { id: true, firstName: true, lastName: true },
         },
+        applications: {
+          select: { stage: true, status: true },
+        },
         _count: { select: { applications: true } },
       },
     });

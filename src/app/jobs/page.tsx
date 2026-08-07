@@ -26,14 +26,17 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { JobRowActions } from "@/components/jobs/job-row-actions";
+import { JobStaffingBadge } from "@/components/jobs/job-staffing-badge";
 import { usePermissions } from "@/hooks/use-permissions";
 import { apiFetch, buildQuery } from "@/lib/api/client";
 import { formatDate, pipelineStageLabel } from "@/lib/utils";
+import type { JobStaffingStatus } from "@/features/jobs/job-staffing-status";
 
 interface Job {
   id: string;
   title: string;
   status: string;
+  staffingStatus: JobStaffingStatus;
   department: string | null;
   employmentType: string;
   workArrangement: string;
@@ -140,6 +143,7 @@ export default function JobsPage() {
                     <tr>
                       <th>Title</th>
                       <th>Status</th>
+                      <th>Staffing</th>
                       <th>Department</th>
                       <th>Type</th>
                       <th>Applicants</th>
@@ -167,6 +171,9 @@ export default function JobsPage() {
                           <Badge variant={STATUS_VARIANT[job.status] ?? "secondary"}>
                             {pipelineStageLabel(job.status)}
                           </Badge>
+                        </td>
+                        <td>
+                          <JobStaffingBadge status={job.staffingStatus} />
                         </td>
                         <td className="text-muted-foreground">
                           {job.department ?? "—"}

@@ -174,6 +174,8 @@ export default function CandidateDetailPage({
       queryClient.invalidateQueries({ queryKey: ["candidate", id] });
       queryClient.invalidateQueries({ queryKey: ["candidates"] });
       queryClient.invalidateQueries({ queryKey: ["job-applications"] });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["job"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
       queryClient.invalidateQueries({ queryKey: ["candidate-stats"] });
       toast({ title: "Application stage updated", variant: "success" });

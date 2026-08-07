@@ -226,7 +226,7 @@ export default function DashboardPage() {
   const funnelData = buildCandidateFunnelData(candidateStats?.byStage);
   const sourceData = buildSourceChartData(candidateStats);
   const activities = buildActivities(stats, candidateStats, applications);
-  const offersPending = candidateStats?.byStage?.OFFER ?? stats?.stageBreakdown?.OFFER ?? 0;
+  const offersPending = stats?.stageBreakdown?.OFFER ?? candidateStats?.byStage?.OFFER ?? 0;
 
   return (
     <DashboardShell title="Overview">
