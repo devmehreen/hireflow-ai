@@ -4,6 +4,23 @@
 
 HireFlow AI is built for deployment on **Vercel** with PostgreSQL. To explore the product:
 
+## Screenshots
+
+# Landing Page
+<img width="1919" height="945" alt="Screenshot 2026-08-07 025607" src="https://github.com/user-attachments/assets/c7f7a233-bcf3-4690-abc9-df7dff79a547" />
+
+# Dashboard
+<img width="1906" height="943" alt="Screenshot 2026-08-07 025735" src="https://github.com/user-attachments/assets/6d3d587e-e6d0-4fef-af6c-3f8301b33476" />
+
+# Candidate Profile
+<img width="1908" height="930" alt="Screenshot 2026-08-07 032825" src="https://github.com/user-attachments/assets/52fcd10f-5e0e-45d0-b2e0-f017f0d810c7" />
+
+# AI Assistant
+<img width="1899" height="932" alt="Screenshot 2026-08-07 033126" src="https://github.com/user-attachments/assets/156cf561-6614-4ef0-a902-e052ca6f9954" />
+
+# Analytics
+<img width="1906" height="882" alt="Screenshot 2026-08-07 034920" src="https://github.com/user-attachments/assets/7a7195bd-4cc2-4f3c-a09d-f48d4d91740f" />
+
 1. Follow the [Getting started](#getting-started) steps below (or use your hosted deployment URL if available).
 2. Seed demo data and sign in with the demo account:
 
